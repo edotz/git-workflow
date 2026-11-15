@@ -1,7 +1,9 @@
 ## Now
 - m6-retire-old: plan done, PRs 21 to 24 merged; next the sdv.bewerber ^3.0 update, the typo3-cms 2.x and cli/nodejs-project questions, then the nodejs-project first release as a continuation plan
+- m3-release-core: PLAN-plugin-02 reviewed; next author token-start, token-stop and the session-start hook, then prove the service live
 
 ## Log
+- 2026-11-15 plugin (a24bcf21): made /git:commit read the commit rules and write one short line with a capped lint retry (haiku stays), planned B-3 as PLAN-plugin-02 and reviewed it with five lenses in two rounds (D1 to D16)
 - 2026-11-13 plugin (a24bcf21): merged PRs 22 to 24 (scope templates, stage warning, worktree and changes fixes, one git-cliff run and a tag cache), kept host git in worktree.sh by design
 - 2026-11-13 plugin (a24bcf21): adopted cli, applied the 3.x and legacy rulesets, released php-project and typo3-cms 3.0.0 with 3.x and the legacy freezes, split the children twice, no GitHub Release in monorepos (PR 21), set PLAN-plugin done (T6.19 dropped, D89); PR 22 open
 - 2026-11-12 plugin (a24bcf21): reworked /git:start, commit and stage as dialogs (changes and stage commands), fixed the live-ruleset comparison and the PROJECT_ROOT use, switched the live master ruleset to development; PRs 17 to 20 merged
@@ -16,5 +18,4 @@
 - 2026-11-09 plugin (a24bcf21): T4.14 done (branch settings GIT_WORKFLOW_ keys, workflow-setup reduced to validate), both findings accepted, project .env sets master and 0.x
 - 2026-11-09 plugin (a24bcf21): amended the plan (T4.14 branch settings to GIT_WORKFLOW_ keys, D45 to D48, P3 gate fixed, D41 confirmed), dropped _callable-status-checks.yml, one env bash shebang for ide scripts and templates, compiled; plan amend --dry-run writes the plan
 - 2026-11-05 plugin (a24bcf21): re-ran init (docker scope declared, architecture.md updated), removed workflow.env, its templates, the protection config and the release callables, ignored the planning locks, committed and pushed
-- 2026-11-05 plugin (a24bcf21): linting moved to toolchain.linters of project.yaml (node Biome, shell); the plugin lint module is removed, `app lint all full` replaces `app lint node full`; plan tasks T3.9 to T3.11 still describe the old module
 
