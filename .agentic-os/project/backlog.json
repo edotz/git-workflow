@@ -20,7 +20,7 @@
       "title": "Start the token service at session start",
       "goal": "Token service runs when a project opens",
       "milestone": "m3-release-core",
-      "state": "ready"
+      "state": "done"
     },
     {
       "id": "B-4",

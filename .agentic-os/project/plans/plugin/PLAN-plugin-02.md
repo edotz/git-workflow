@@ -38,17 +38,17 @@ The container holds an App key for as long as it runs and nothing stops it at se
 With the container removed and Docker running, a new session shows docker ps with token-service up and a POST to http://127.0.0.1:8790/token answers 401. app git token-stop leaves the container stopped. With Docker stopped the session opens with no message.
 
 **Track:** deliberative  **Items:** B-3
-**Status:** active  **Mode:** subagents
+**Status:** done  **Mode:** subagents
 
 ## P1 Token service starts with the session (detailed)
 
 | Title | Task | Owner | Depends | Status |
 |---|---|---|---|---|
 | Write the module commands token-start and token-stop | T1.1 | bash-author | - | done |
-| Write the session-start hook that calls token-start | T1.2 | hook-author | T1.1 | pending |
-| Write the test of the commands and the hook with a stubbed docker | T1.3 | bash-author | T1.1, T1.2 | pending |
-| Enable the hook in the registry and describe the commands in the manuals | T1.4 | inline | T1.2 | pending |
-| Prove the service live with the real container | T1.5 | inline | T1.3, T1.4 | pending |
+| Write the session-start hook that calls token-start | T1.2 | hook-author | T1.1 | done |
+| Write the test of the commands and the hook with a stubbed docker | T1.3 | bash-author | T1.1, T1.2 | done |
+| Enable the hook in the registry and describe the commands in the manuals | T1.4 | inline | T1.2 | done |
+| Prove the service live with the real container | T1.5 | inline | T1.3, T1.4 | done |
 
 **Write the module commands token-start and token-stop** (T1.1)
 - Why: The privileged commands stop with service unreachable when no container runs, and today the developer types the compose lines by hand.

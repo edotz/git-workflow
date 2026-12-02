@@ -6,7 +6,7 @@
   "items": [
     "B-3"
   ],
-  "status": "active",
+  "status": "done",
   "mode": "subagents",
   "abstract": {
     "summary": "Two new commands of the git module, token-start and token-stop, bring the token-service container of docker-compose.yaml up and stop it from the plugin root. A thin session-start hook calls token-start and stays silent. The hook is switched on in the hook registry, and the command reference, the architecture table and the token service manual describe the three. A test with a stubbed docker proves the start, the stop and the silent skips.",
@@ -141,7 +141,7 @@
             "run": "test -x bin/hooks/session-start/token-service && bash -n bin/hooks/session-start/token-service && grep -q 'timeout 20' bin/hooks/session-start/token-service && grep -q 'git token-start' bin/hooks/session-start/token-service",
             "from": "environment fact: the hook file is executable, parses, bounds the call with timeout 20 and calls token-start"
           },
-          "status": "pending",
+          "status": "done",
           "brief": {
             "arguments": "No arguments. Event key session-start. The hook runs timeout 20 bash ${BU_ROOT}/app git token-start with stdout and stderr discarded and exits 0 whatever it returns, a timeout included. It never starts the service by itself.",
             "output": "bin/hooks/session-start/token-service, executable, with the header line # aos-hook: output=none advisory=true. Prints nothing on every path.",
@@ -163,7 +163,12 @@
               "name": "session-start/token-service",
               "signature": "hook script bin/hooks/session-start/token-service, event session-start, no arguments"
             }
-          ]
+          ],
+          "report": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-02/T1.2.md",
+          "last_verify": {
+            "at": "2026-12-02T14:00:50Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.3",
@@ -207,7 +212,7 @@
             "run": "bash tests/token-service/start-stop.sh",
             "from": "environment fact: the test script exits 0 when all its cases hold"
           },
-          "status": "pending",
+          "status": "done",
           "brief": {
             "arguments": "No arguments and no Docker. The script builds a temp plugin root with a .agentic-os directory and a .env that holds sentinel values for TOKEN_SERVICE_APP_ID and TOKEN_SERVICE_KEY_FILE. As the sibling tests do (tests/git-promote/ff.sh, tests/git-shims/run.sh), it unsets PROJECT_ROOT, AOS_ROOT, SESSION_DIR and AOS_TIER_CHAIN and exports PLUGIN_ROOT and PLUGIN_LIB. It puts a stub docker first on a PATH that holds only the stub and basic tools, the stub records its arguments, and it runs token-start, token-stop and the hook. Cases: start in a project whose origin is a github.com URL (a repository the test creates in a temp directory with git init and git remote add) sees env -u TOKEN_SERVICE_APP_ID -u TOKEN_SERVICE_KEY_FILE docker compose -f <root>/docker-compose.yaml --project-directory <root> --env-file <root>/.env.defaults --env-file <root>/.env, first ps --status running --quiet token-service and, when that prints nothing, up -d token-service; when ps prints an id, start prints that the service is already running and makes no up call; start from another working directory sees the same arguments; TOKEN_SERVICE_APP_ID and TOKEN_SERVICE_KEY_FILE exported in the shell do not reach compose (the stub records its environment); docker info fails, .env missing, key file empty, key path relative, key path not a file, a failing compose ps, and a project with a non-GitHub origin or no repository (exit 3) each refuse start with a reason and no up call, and the sentinel key path is an absolute path of a file the test creates, and the .env missing case proves that the temp root is the one read, because the real plugin .env exists; stop sees the same form without env -u, first ps and then stop token-service, and with ps printing nothing stop prints that the service is not running and makes no stop call; a failing ps makes stop refuse; the hook prints nothing and exits 0 in the success case and in each refusal case; a stub docker that sleeps longer than 20 seconds makes the hook return within the bound with exit 0 and no output. Every case greps its output for the sentinel App ID and the sentinel key path and fails on a hit.",
             "output": "One line per case, ok <case> or FAIL <case>; exit 0 when all hold, 1 otherwise.",
@@ -228,7 +233,28 @@
               "name": "session-start/token-service",
               "signature": "hook script bin/hooks/session-start/token-service, event session-start, no arguments"
             }
-          ]
+          ],
+          "findings": [
+            {
+              "file": "tests/token-service/start-stop.sh",
+              "line": 228,
+              "severity": "wrong result",
+              "summary": "The silent_hook cases assert only exit 0 and no output, which hold even when token-start is never reached",
+              "state": "accepted"
+            },
+            {
+              "file": "tests/token-service/start-stop.sh",
+              "line": 118,
+              "severity": "wrong result",
+              "summary": "env -i passes the real HOME, so a global url insteadOf can change the github.com check of a case",
+              "state": "accepted"
+            }
+          ],
+          "report": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-02/T1.3.md",
+          "last_verify": {
+            "at": "2026-12-02T14:14:09Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.4",
@@ -283,7 +309,7 @@
             "run": "jq -e '.shared[] | select(.name == \"session-start/token-service\" and .enabled == true)' .agentic-os/hooks/hooks.json >/dev/null && bash ${BU_ROOT}/app lint hooks && grep -q 'token-start' docs/command-reference.md && grep -q 'token-stop' docs/command-reference.md && grep -q 'session-start/token-service' docs/command-reference.md && grep -q 'token-start' docs/github-app-and-token-service.md && grep -q 'token-stop' docs/github-app-and-token-service.md && grep -q 'session-start/token-service' docs/github-app-and-token-service.md && grep -q 'session-start/token-service' docs/architecture.md && grep -q 'token-start.sh' docs/architecture.md && grep -q 'token-stop.sh' docs/architecture.md && grep -q 'start-stop.sh' docs/architecture.md && grep -q 'token-start' docs/troubleshooting.md && bash ${BU_ROOT}/app lint snapshots && grep -q 'github.com remote origin' docs/command-reference.md && grep -q 'github.com remote origin' docs/github-app-and-token-service.md && grep -q 'github.com remote origin' docs/troubleshooting.md",
             "from": "environment fact: hooks.json lists the hook as enabled, the hook registration and the snapshots lint clean and each of the four docs names what the task wrote there"
           },
-          "status": "pending",
+          "status": "done",
           "brief": {
             "arguments": "Run bash ${BU_ROOT}/app hooks sync, then bash ${BU_ROOT}/app hooks enable session-start token-service and check the entry in .agentic-os/hooks/hooks.json. After the enable, run bash ${BU_ROOT}/app compile all so that the hook inventory snapshot follows, and check that bash ${BU_ROOT}/app lint snapshots is clean. In docs/architecture.md add a row for session-start/token-service to the hook table, rows for token-start.sh and token-stop.sh to the module scripts table, and start-stop.sh to the token-service row of the test suites table. Add the sections token-start and token-stop to docs/command-reference.md; the token-start section names the session-start/token-service hook that calls it. In docs/github-app-and-token-service.md under Start and stop, name token-start, token-stop and the session-start hook, and keep the compose lines as the form without the plugin. In docs/troubleshooting.md at the token service row, say that the session-start hook starts the service and that app git token-start is the manual start. The token-start section of the command reference, the Start and stop section of the manual and the troubleshooting row each say that start is for a project whose remote is the phrase github.com remote origin and that any other project is refused with exit 3.",
             "output": "An enabled entry in .agentic-os/hooks/hooks.json, one table row, two command sections and an updated Start and stop section.",
@@ -299,7 +325,12 @@
               "name": "session-start/token-service",
               "signature": "hook script bin/hooks/session-start/token-service, event session-start, no arguments"
             }
-          ]
+          ],
+          "report": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-02/T1.4.md",
+          "last_verify": {
+            "at": "2026-12-02T14:14:10Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.5",
@@ -328,10 +359,15 @@
             "run": "bash ${BU_ROOT}/app git token-stop && bash ${BU_ROOT}/app git token-start && sleep 3 && test \"$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8790/token)\" = 401",
             "from": "environment fact: the real container stops, starts again through token-start and answers 401 to a request without a token"
           },
-          "status": "pending",
+          "status": "done",
           "why": "The stub of the tests proves the compose arguments, not that a container comes up and answers.",
           "result": "The token-service container was stopped and started again by the two commands and answers on port 8790.",
-          "done": "The verify run exits 0: token-stop, token-start and a request without a token that gets 401."
+          "done": "The verify run exits 0: token-stop, token-start and a request without a token that gets 401.",
+          "report": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-02/T1.5.md",
+          "last_verify": {
+            "at": "2026-12-02T14:25:00Z",
+            "exit": 0
+          }
         }
       ]
     }
