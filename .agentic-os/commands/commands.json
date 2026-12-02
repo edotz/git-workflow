@@ -16,7 +16,7 @@
     {
       "name": "dynamic-workflow",
       "enabled": true,
-      "description": "Invoke ONLY when user types /aos:dynamic-workflow with a free-form request that should be decomposed and run as a parallel multi-agent workflow.",
+      "description": "Use when the user types /aos:dynamic-workflow with a free-form request that should be decomposed and run as a parallel multi-agent workflow.",
       "origin": "framework"
     },
     {
@@ -28,13 +28,13 @@
     {
       "name": "config",
       "enabled": true,
-      "description": "Re-render provider configuration for the active session. Use after editing adapter templates, hooks.json, or agents/skills without restarting; give a template name to re-render only that template.",
+      "description": "Use when adapter templates, hooks.json, agents or skills were edited and the provider configuration of the active session must be re-rendered without restarting; takes an optional template name.",
       "origin": "framework"
     },
     {
       "name": "compile",
       "enabled": true,
-      "description": "Compile capability artifacts (agents, skills, commands) and the hook wiring from source into provider config dir. Run after modifying agents, skills, commands, or hooks.",
+      "description": "Use when agents, skills, commands or hooks were modified and the capability artifacts and the hook wiring must be compiled from source into the provider config dir.",
       "origin": "framework"
     },
     {

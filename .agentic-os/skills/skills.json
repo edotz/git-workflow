@@ -4,13 +4,13 @@
     {
       "name": "using-agentic-os",
       "enabled": true,
-      "description": "Use at the start of any conversation, and when deciding where to author, override or configure a capability or where a piece of context belongs.",
+      "description": "Use when a conversation starts, and when deciding where to author, override or configure a capability or where a piece of context belongs.",
       "origin": "framework"
     },
     {
       "name": "template-authoring",
       "enabled": true,
-      "description": "Use when it is open whether an existing template type fits a capability's purpose before a creator is dispatched, or when no type fits and a new one must be authored.",
+      "description": "Use when the plan task of a capability leaves its template type open and you must judge whether an existing type fits its purpose, or when a new type must be authored by a task of its own.",
       "origin": "framework"
     },
     {
@@ -100,7 +100,7 @@
     {
       "name": "creator-contract",
       "enabled": true,
-      "description": "Use when a creator agent (agent-author, skill-author, command-author) receives a task payload with a resolved template type and tier and a Project Facts section to write into a capability.",
+      "description": "Use when a creator agent (agent-author, skill-author, command-author) receives a task payload from the creator bundle with a template type, a tier and the sources to write into a capability.",
       "origin": "framework"
     },
     {

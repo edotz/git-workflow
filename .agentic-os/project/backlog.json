@@ -21,6 +21,13 @@
       "goal": "Token service runs when a project opens",
       "milestone": "m3-release-core",
       "state": "ready"
+    },
+    {
+      "id": "B-4",
+      "title": "Release on non-GitHub remotes",
+      "goal": "app git release works on a remote that is not github.com (first target: git@git.edotz.de:protect-technikschutz.git, one component, version file package.json). On a non-github.com remote it skips the token service and the GitHub Release, still writes the version file and CHANGELOG.md, makes the release commit and the tag, and pushes commit and tag from the host with the developer's own credentials (the tool image has no SSH keys).",
+      "milestone": "m3-release-core",
+      "state": "ready"
     }
   ]
 }
