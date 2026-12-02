@@ -142,7 +142,11 @@ The service listens on all addresses inside the container (`TOKEN_SERVICE_HOST=0
 
 ### Start and stop
 
-Run these from the plugin root. The `.env.defaults` file carries the image pins, and the `.env` file of the plugin root carries the App ID and the key file path. Compose needs both files, as the header of `.env.defaults` says.
+The service starts by itself when a session opens. The hook `session-start/token-service` calls `bash ${BU_ROOT}/app git token-start` under `timeout 20`, discards its output and exits 0, so a session opens the same without Docker or without a key. `token-start` starts the container from the plugin root, whatever the working directory is, keeps a container that is already running, and starts it only for a project with a github.com remote origin; any other project is refused with exit 3. It reads `TOKEN_SERVICE_APP_ID` and `TOKEN_SERVICE_KEY_FILE` from the `.env` of the plugin root and nowhere else, and the key file must be an absolute path. Nothing stops the service at the end of a session, because a second open session may need it: stop it by hand with `bash ${BU_ROOT}/app git token-stop`. Both commands are in the [Command reference](command-reference.md).
+
+A first start builds a missing image, which can take longer than the 20 seconds of the hook; run `token-start` once by hand then.
+
+The compose lines below are the same start and stop by hand. Run them from the plugin root. The `.env.defaults` file carries the image pins, and the `.env` file of the plugin root carries the App ID and the key file path. Compose needs both files, as the header of `.env.defaults` says.
 
 ```bash
 docker compose --env-file .env.defaults --env-file .env up -d --build token-service

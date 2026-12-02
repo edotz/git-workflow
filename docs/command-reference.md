@@ -472,6 +472,44 @@ Without the required variables it prints `TOKEN_SERVICE_APP_ID and TOKEN_SERVICE
 
 It never prints or stores the key. The permission sets are in `bin/config/token-service.json`; see [github-app-and-token-service.md](github-app-and-token-service.md).
 
+### token-start
+
+Starts the `token-service` container of the plugin's `docker-compose.yaml`, so that `release`, `promote`, `split` and `rules-sync` find a service at the default address. The `session-start/token-service` hook calls it when a session opens, under `timeout 20`, discards its output and exits 0; run it by hand when the hook did not start the service or was cut off by its bound.
+
+```text
+bash ${BU_ROOT}/app git token-start
+```
+
+It takes no argument. It starts the service only for a project whose remote `origin` is on github.com (a github.com remote origin); any other project, and a directory that is no repository, is refused with exit 3. The App ID and the key file come from `TOKEN_SERVICE_APP_ID` and `TOKEN_SERVICE_KEY_FILE` in the `.env` of the plugin root and nowhere else: a value of the shell is removed from the environment of compose. The key file must be an absolute path to an existing file.
+
+Compose runs with the plugin root as project directory, whatever the working directory is. A running container is kept as it is. A missing image is built, and a first build can take longer than the 20 seconds of the hook: run the command once by hand then. It never passes `--build`, so a change of a pin is built by hand (see [github-app-and-token-service.md](github-app-and-token-service.md)).
+
+Exit codes: 0 (started or already running), 1 (Docker is not running, or compose could not start or read the service), 2 (an argument was given), 3 (the project has no github.com remote origin, `TOKEN_SERVICE_APP_ID` or `TOKEN_SERVICE_KEY_FILE` is empty, the key path is not absolute or not a file), 4 (the `.env` of the plugin root is missing).
+
+```bash
+bash ${BU_ROOT}/app git token-start
+```
+
+Expected output: one line, `token-start: token-service started` or `token-start: token-service is already running`. A refusal prints one line with the reason. It never prints the App ID, the key path or the output of compose.
+
+### token-stop
+
+Stops the `token-service` container. Nothing stops it at the end of a session, because a second open session may still need it; stop it by hand when the work is done.
+
+```text
+bash ${BU_ROOT}/app git token-stop
+```
+
+It takes no argument and works from any directory. The container is stopped, not removed. A service that is not running, or Docker not running, is not a failure.
+
+Exit codes: 0 (stopped, or was not running), 1 (compose could not read the state or stop the service), 2 (an argument was given).
+
+```bash
+bash ${BU_ROOT}/app git token-stop
+```
+
+Expected output: one line, `token-stop: token-service stopped` or `token-stop: token-service is not running`.
+
 ## Slash commands
 
 The nine git slash commands are defined in `commands/commands.yaml` and dispatch with one blueprint each: with arguments, each runs `bash ${BU_ROOT}/app git <name> $ARGUMENTS`, reports the output unchanged, and adds nothing. Three of them open a dialog with the developer when they are typed without arguments (see the table below). Their options, environment variables and exit codes are those of the `app git` command they run, listed above. The arguments are passed as typed after the slash command.

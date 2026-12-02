@@ -75,6 +75,8 @@ One line per script in `bin/modules/git/`. The name is the `app git` command; th
 | `worktree.sh` | `worktree` | Lists, creates (`--start`) or prunes worktrees |
 | `branch-cleanup.sh` | `branch-cleanup` | Analyses local and remote branches as merged, stale or active, prints them, and deletes the merged ones after the confirmation: only what git proves applied to the main branch, never a protected or legacy branch, remote branches only on github.com with a fetch and a lease |
 | `token-service.mjs` | `token-service` | Node HTTP service that issues installation tokens; see [Token path](#token-path) |
+| `token-start.sh` | `token-start` | Starts the `token-service` container of `docker-compose.yaml` from the plugin root, only for a project with a github.com remote origin; keeps a running container; the App ID and the key file come from the `.env` of the plugin root |
+| `token-stop.sh` | `token-stop` | Stops the `token-service` container from the plugin root; a service that is not running is not a failure |
 
 The ide domain (`bin/modules/ide/`, `module.yaml` with domain `ide`) holds three scripts that are not part of the git workflow: `vscode-setup.sh` writes the title bar colour and a Project Manager entry for a worktree, `vscode-teardown.sh` removes that entry, and `vscode-profile.sh` composes and decomposes `.code-profile` files. Their default profiles directory is `.vscode/profiles` of the plugin, overridable with `PLUGIN_EDOTZ_GIT_WORKFLOW_VSCODE_PROFILES_DIR`.
 
@@ -186,8 +188,9 @@ Three layers, each with a different owner:
 | `commit-msg/conventional` | commit-msg | false | Runs `app git lint-commit` on the message file |
 | `pre-push/minimum-check` | pre-push | false | Runs `bin/modules/git/check.sh` when the project has a `components.yaml`; needs `PLUGIN_ROOT` |
 | `session-start/git-shims` | session-start | true | Runs `app git shims` in a git repository; exit 3 is not an error for a session |
+| `session-start/token-service` | session-start | true | Runs `app git token-start` under `timeout 20`, discards its output and exit code and exits 0, so a session opens the same without Docker, without a key or in a project without a github.com remote origin |
 
-**Enabling.** A consuming project enables hook scripts in `.agentic-os/hooks/hooks.json`, in the `shared` list by name (`commit-msg/conventional`, `pre-push/minimum-check`, `session-start/git-shims`). The plugin's own repository does the same. Hook scripts are discovered from the plugin's `bin/hooks/`, as `plugin.yaml` declares `hooks` among its surfaces.
+**Enabling.** A consuming project enables hook scripts in `.agentic-os/hooks/hooks.json`, in the `shared` list by name (`commit-msg/conventional`, `pre-push/minimum-check`, `session-start/git-shims`, `session-start/token-service`). The plugin's own repository does the same. Hook scripts are discovered from the plugin's `bin/hooks/`, as `plugin.yaml` declares `hooks` among its surfaces.
 
 ## Slash commands
 
@@ -221,7 +224,7 @@ Tests live in `tests/<area>/<case>.sh`, one area per command or library:
 | `git-status` | `runs.sh` | the `runs` field of `workflow-status` with a stubbed `gh` |
 | `git-worktree` | `run.sh` | the worktree of a new branch, the refusals of an existing branch and an existing worktree |
 | `git-version` | `range.sh` | `version_next` and `version_notes_args` on throwaway repositories |
-| `token-service` | `bind.sh`, `check.sh` | the address the service listens on; `check.sh` runs it against the sandbox App: a narrowed token, the refusals, a log without tokens |
+| `token-service` | `bind.sh`, `check.sh`, `start-stop.sh` | the address the service listens on; `check.sh` runs it against the sandbox App: a narrowed token, the refusals, a log without tokens; `start-stop.sh` runs `token-start`, `token-stop` and the session-start hook against a stub docker: the compose arguments, a running service, every refusal, a silent hook with a bound of 20 seconds |
 
 Conventions, the same in every file:
 
@@ -253,7 +256,7 @@ The classification below comes from reading the code of each file and the module
 
 | Needs | Files |
 |---|---|
-| Host tools only (git, jq, bash) | `git-remote/run.sh`, `git-shims/run.sh`, `git-rules/build.sh` |
+| Host tools only (git, jq, bash) | `git-remote/run.sh`, `git-shims/run.sh`, `git-rules/build.sh`, `token-service/start-stop.sh` (a stub stands in for docker) |
 | Host tools and the plugin's `node_modules` (commitlint, shellcheck): run `npm install` in the plugin root first | `git-check/run.sh`, `git-commit/lint.sh`, `git-pr/title.sh`, `git-pr/dry-run.sh` |
 | Docker and the tool image (the module calls `tool_run` or `tool_image_ensure`) | `git-commit/run.sh`, `git-promote/ff.sh`, `git-promote/baseline.sh`, `git-release/dry-run.sh`, `git-release/multi.sh`, `git-shims/push.sh`, `git-split/dry-run.sh`, `git-split/apply.sh`, `git-start/run.sh`, `git-status/runs.sh`, `git-version/range.sh`, `git-worktree/run.sh` |
 | Docker stubbed on `PATH`, no real Docker | `git-rules/sync.sh`, `git-rules/foreign.sh` |

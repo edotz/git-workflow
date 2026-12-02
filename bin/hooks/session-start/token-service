@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# aos-hook: output=none advisory=true
+set -euo pipefail
+source "${BU_ROOT}/lib/core.sh"
+timeout 20 bash "${BU_ROOT}/app" git token-start >/dev/null 2>&1 || true
+exit 0

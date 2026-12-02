@@ -88,6 +88,10 @@
     {
       "name": "session-start/git-shims",
       "enabled": true
+    },
+    {
+      "name": "session-start/token-service",
+      "enabled": true
     }
   ],
   "claude": []
