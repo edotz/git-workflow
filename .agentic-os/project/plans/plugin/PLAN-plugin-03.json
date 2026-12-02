@@ -1,0 +1,536 @@
+{
+  "schema": "plan/2",
+  "id": "PLAN-plugin-03",
+  "goal": "app git release works on an origin that is not on github.com: it skips the token service and the GitHub Release, still writes the version file, CHANGELOG.md, the release commit and the tag, and pushes commit and tag from the host with the developer's own credentials; start, commit and check are proven on such an origin.",
+  "track": "deliberative",
+  "items": [
+    "B-4"
+  ],
+  "status": "active",
+  "mode": "subagents",
+  "follows": "PLAN-plugin-02",
+  "abstract": {
+    "summary": "release.sh classifies the remote origin once. On a github.com origin, or with no origin, nothing changes. On any other origin, apply makes no token request, pushes the branch and the tag with the git of the host through a new function of bin/lib/remote.sh, and creates no GitHub Release. The README markers get only the version line, and the dry run says what the apply will do. Two new tests prove it: a release applied against a local bare repository that stands for a non-GitHub origin, and start, commit and check run in a repository with such an origin. The manuals describe the second path and say that promote, pr and branch-cleanup stay on github.com.",
+    "outcome": "In a repository whose origin is, for example, git@git.edotz.de:protect-technikschutz.git, app git release --apply makes the release commit and the tag in the tool image and pushes both from the host. No token service runs or is asked, and no GitHub Release is attempted. A github.com repository releases exactly as before, and /git:start, /git:commit and /git:check work in the non-GitHub repository.",
+    "cost": "3 bash-author runs (release.sh with remote.sh and module.yaml, the release and push tests, the loop test), each followed by one bash-reviewer review, plus one inline edit of eight manual and skill files and a compile.",
+    "risks": "The push runs with the host git and its credentials and without the hooks of the repository, so a missing key or a branch rule of the remote ends the apply after the local commit and tag exist; the next apply finds the tag pending and pushes again. The fixture proves the push against a local bare repository, not against git.edotz.de over SSH. promote still refuses a non-GitHub origin, and pr and branch-cleanup need gh; the loop test proves only start, commit and check. The loop commands were judged free of GitHub by reading, so the loop test may show a dependency that needs an amendment.",
+    "success": "bash tests/git-release/non-github.sh and bash tests/git-loop/non-github.sh print ok for every case, tests/git-remote/run.sh, tests/git-release/dry-run.sh and tests/git-release/multi.sh still pass, and the first real release in protect-technikschutz pushes the release commit and the tag with no token-service message."
+  },
+  "review_focus": [
+    {
+      "task": "T1.1",
+      "focus": "A github.com origin and a repository with no origin keep every line of today's behavior, including the GitHub Release and the App token; only an origin that exists and is not on github.com takes the new path."
+    },
+    {
+      "task": "T1.1",
+      "focus": "The host push neither reads nor prints a token or key; no GH_TOKEN is set on the non-GitHub path, and a failed push gives one clear line that says the commit and tag stay local and apply can be run again."
+    },
+    {
+      "task": "T1.1",
+      "focus": "The host push runs with hooks off, as the release commit does; no hook of the repository can stop it after the commit and tag exist."
+    },
+    {
+      "task": "T1.2",
+      "focus": "The test cannot reach a real remote, a real token service or the developer's git config: the origin is a bare repository in the temp directory and the token URL points at a closed port."
+    },
+    {
+      "task": "T1.4",
+      "focus": "A case that passes may only mean the command ignored the origin; each case must name what it proves about a non-GitHub origin, and the test cannot reach a real remote or the developer's git config."
+    },
+    {
+      "task": "T1.1",
+      "focus": "With several components a failed push of a later component leaves the earlier tags pushed and the rerun finds the rest pending (the defect of PLAN-plugin T3.6)."
+    }
+  ],
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Release and daily loop on a non-GitHub origin",
+      "state": "detailed",
+      "tasks": [
+        {
+          "id": "T1.1",
+          "title": "Give release.sh the non-GitHub path and remote.sh a host push function",
+          "depends": [],
+          "owner": "bash-author",
+          "inputs": [
+            {
+              "ref": "bin/modules/git/release.sh",
+              "why": "the _release_remote, _release_readme, _release_show, _release_publish, _release_push and _release_apply functions and main change"
+            },
+            {
+              "ref": "bin/lib/remote.sh",
+              "why": "remote_on_github tells whether origin is on github.com; the new push function sits beside it and its header lists it under Provides"
+            },
+            {
+              "ref": "bin/modules/git/module.yaml",
+              "why": "the release entry describes the command as a GitHub release as the App"
+            },
+            {
+              "ref": "PLAN-plugin-03:D1",
+              "why": "README without a GitHub link"
+            },
+            {
+              "ref": "PLAN-plugin-03:D2",
+              "why": "which origins take the new path"
+            },
+            {
+              "ref": "PLAN-plugin-03:D4",
+              "why": "the push is a function of remote.sh"
+            },
+            {
+              "ref": "PLAN-plugin-03:D8",
+              "why": "the host push runs with hooks off"
+            }
+          ],
+          "writes": [
+            {
+              "scope": "bin/modules",
+              "paths": [
+                "bin/modules/git/release.sh",
+                "bin/modules/git/module.yaml"
+              ]
+            },
+            {
+              "scope": "bin/lib",
+              "paths": [
+                "bin/lib/remote.sh"
+              ]
+            }
+          ],
+          "verify": {
+            "run": "bash -n bin/modules/git/release.sh && bash -n bin/lib/remote.sh && node_modules/.bin/shellcheck bin/modules/git/release.sh bin/lib/remote.sh && bash ${BU_ROOT}/app lint modules && bash tests/git-remote/run.sh && bash tests/git-release/multi.sh && grep -q 'remote_push' bin/lib/remote.sh && grep -q 'remote_push' bin/modules/git/release.sh",
+            "from": "environment fact: both scripts parse and are shellcheck clean, module.yaml and the scripts agree, and the existing remote cases and the multi-component dry-run cases (repositories with no origin) still pass; remote_push is defined in remote.sh and called by release.sh"
+          },
+          "brief": {
+            "arguments": "No new flag. In remote.sh add remote_push <remote> <refspec>...: it runs the git of the host as git -c core.hooksPath=/dev/null push <remote> <refspec>..., so no hook of the repository runs, as for the release commit and the GitHub push, with no tool_run and no credential override, prints nothing of its own and returns the status of git; the header lists it under Provides. In release.sh main, source ${PLUGIN_LIB}/remote.sh and set one mode: non-GitHub when git has a remote origin and remote_on_github origin fails; GitHub in every other case, including a repository with no origin (dry run as today, apply dies 'the repository has no remote origin'). Non-GitHub apply: skip _release_remote and token_fetch; after the same branch and clean-tree checks and _release_identity, per component call _release_commit, then remote_push origin HEAD:refs/heads/<main branch> refs/tags/<tag>; on a failed push die with 'release: the push to origin failed, the release commit and the tag stay local, run apply again'. _release_publish creates no release and prints info 'GitHub Release' '<tag> skipped: the remote origin is not on github.com'. The pending components take the same push and skip. _release_readme writes only 'Version <version>' between the markers, no link line. Dry run: each component section gets one info item 'remote' with the value 'origin is not on github.com: no token, no GitHub Release, the push runs on this machine with your credentials', and a pending line reads '<tag> is HEAD: apply makes sure the tag is pushed'. Update the header comment, the --apply flag text and the module.yaml description and --apply argument so that token, App and GitHub Release are named as the github.com path, and the --draft argument reads 'Leave the GitHub Release unpublished (github.com origins only)'.",
+            "output": "bin/modules/git/release.sh, bin/lib/remote.sh and bin/modules/git/module.yaml changed; a github.com origin and a repository with no origin print exactly what they print today.",
+            "pattern": "bin/modules/git/release.sh: the form of its own _release_apply, _release_publish and _release_show, which the new branches extend; bin/lib/remote.sh: the form of remote_on_github",
+            "target": "change"
+          },
+          "why": "Today _release_remote dies for any origin that is not github.com and apply needs the token service, so a repository on git.edotz.de cannot be released with the plugin.",
+          "result": "release.sh holds a second path for an origin that is not on github.com, remote.sh holds the host push, and module.yaml says so.",
+          "done": "The verify run exits 0, and a reader sees one classification in main, no token_fetch and no gh call on the non-GitHub path, one remote_push call per tag, and the unchanged GitHub path.",
+          "fails": "Without it a repository on a non-GitHub host cannot release, and a careless change would break the GitHub release (token, GitHub Release) that the pilot proved.",
+          "carries": [
+            "PLAN-plugin-03:D1",
+            "PLAN-plugin-03:D2",
+            "PLAN-plugin-03:D4",
+            "PLAN-plugin-03:D8"
+          ],
+          "produces": [
+            {
+              "name": "remote_push",
+              "signature": "remote_push <remote> <refspec>... : host git -c core.hooksPath=/dev/null push, no output of its own, returns the status of git"
+            },
+            {
+              "name": "remote item, non-GitHub dry run",
+              "signature": "info item 'remote' with the value 'origin is not on github.com: no token, no GitHub Release, the push runs on this machine with your credentials'"
+            },
+            {
+              "name": "pending line, non-GitHub",
+              "signature": "<tag> is HEAD: apply makes sure the tag is pushed"
+            },
+            {
+              "name": "skip item, non-GitHub apply",
+              "signature": "info item 'GitHub Release' with the value '<tag> skipped: the remote origin is not on github.com'"
+            },
+            {
+              "name": "push item",
+              "signature": "ok item 'push' with the value '<main branch> and <tag>'"
+            }
+          ],
+          "status": "pending"
+        },
+        {
+          "id": "T1.2",
+          "title": "Write the tests of the host push and of the non-GitHub apply against a bare repository",
+          "depends": [
+            "T1.1"
+          ],
+          "owner": "bash-author",
+          "inputs": [
+            {
+              "ref": "tests/git-release/multi.sh",
+              "why": "the fixture builders, run_release, snapshot and case_result this suite uses"
+            },
+            {
+              "ref": "tests/git-remote/run.sh",
+              "why": "the suite of remote.sh that gets the cases of remote_push"
+            },
+            {
+              "ref": "T1.1",
+              "why": "the function and the output lines it asserts"
+            },
+            {
+              "ref": "PLAN-plugin-03:D8",
+              "why": "hooks off: case 10 proves a failing pre-push hook does not stop the push"
+            },
+            {
+              "ref": "PLAN-plugin-03:D10",
+              "why": "the stub traps and the named fixture setup"
+            },
+            {
+              "ref": "PLAN-plugin-03:D11",
+              "why": "the two-component failed-push case"
+            }
+          ],
+          "writes": [
+            {
+              "scope": ".",
+              "paths": [
+                "tests/git-release/non-github.sh",
+                "tests/git-remote/run.sh"
+              ]
+            }
+          ],
+          "verify": {
+            "run": "bash tests/git-release/non-github.sh && bash tests/git-remote/run.sh && node_modules/.bin/shellcheck tests/git-release/non-github.sh tests/git-remote/run.sh",
+            "from": "environment fact: both test scripts exit 0 when all their cases hold and are shellcheck clean"
+          },
+          "brief": {
+            "arguments": "tests/git-release/non-github.sh: no arguments; BU_ROOT must be set; needs docker. Header lines Purpose, Usage, Arguments, Output, Exit codes and Not covered as in tests/git-release/multi.sh; unset PROJECT_ROOT, AOS_ROOT, SESSION_DIR and AOS_TIER_CHAIN; run release.sh with TOKEN_SERVICE_URL=http://127.0.0.1:9 and GH_TOKEN unset, so a token request would fail the run. Fixture: a single root component with version file package.json at 1.0.0, tag v1.0.0, one feat commit after it, git config user.name, user.email and core.hooksPath /dev/null, a README.md with the two release markers, origin set to a bare repository 'git init --bare -b master' in the temp directory. Cases: (1) dry run prints 'remote', the origin text of the remote item, the version 1.1.0 and the tag v1.1.0, and changes nothing; (2) apply exits 0, the bare repository holds branch master at the local HEAD and the tag v1.1.0, package.json says 1.1.0, CHANGELOG.md exists, the release commit subject is chore(object): release v1.1.0; (3) the apply output holds the push item and the skip item and no 'service unreachable'; (4) the README between the markers holds 'Version 1.1.0' and no github.com text; (5) a second apply exits 0 with the pending line and creates no new commit or tag; (6) a pending tag pushed to a bare repository that lacks it is pushed by apply; (7) with origin set to git@github.com:o/r.git the dry run prints no 'remote' item and the pending line still names the GitHub Release; (8) apply with no origin still exits non-zero with 'no remote origin'; (9) apply with an origin path that does not exist exits non-zero with the one line that says the commit and tag stay local. tests/git-remote/run.sh: add cases of remote_push against a bare repository in the temp directory: it pushes a branch and a tag in one call, it prints nothing, and it returns non-zero for a remote that does not exist. Both scripts: put a stub gh and a stub curl first on the host PATH that record every call to a file in the temp directory, and a case asserts the file is empty after each non-GitHub dry run and apply (the token request and gh auth token run on the host). The fixture of non-github.sh has a .agentic-os directory and exports PLUGIN_ROOT and PLUGIN_LIB as tests/git-release/multi.sh does. Further cases: (10) a pre-push hook of the fixture repository that exits 1 does not stop the apply, because the push runs with hooks off; (11) a fixture of two components whose bare origin has a pre-receive hook that rejects the tag of the second component: the apply exits non-zero, the tag of the first component is on the origin, and after the hook is removed a second apply pushes the rest and exits 0.",
+            "output": "One line per case, ok <case> or FAIL <case>; exit 0 when all hold, 1 otherwise.",
+            "pattern": "tests/git-release/multi.sh: the form of a case script of this suite",
+            "target": "change"
+          },
+          "why": "The earlier fixture could not apply because release.sh pushed to github.com only; with a bare repository as origin the apply path can now be proved without a network.",
+          "result": "Tests that prove the host push, the non-GitHub apply, the repeat, the pending push and the unchanged GitHub and no-origin behavior.",
+          "done": "bash tests/git-release/non-github.sh and bash tests/git-remote/run.sh print one ok line per case and exit 0.",
+          "fails": "Without them the apply of the new path is checked only by the first real release, and a change that makes a github.com repository skip its GitHub Release would pass unseen.",
+          "carries": [
+            "PLAN-plugin-03:D2",
+            "PLAN-plugin-03:D5",
+            "PLAN-plugin-03:D7",
+            "PLAN-plugin-03:D8",
+            "PLAN-plugin-03:D10",
+            "PLAN-plugin-03:D11"
+          ],
+          "consumes": [
+            {
+              "from": "T1.1",
+              "name": "remote_push",
+              "signature": "remote_push <remote> <refspec>... : host git -c core.hooksPath=/dev/null push, no output of its own, returns the status of git"
+            },
+            {
+              "from": "T1.1",
+              "name": "remote item, non-GitHub dry run",
+              "signature": "info item 'remote' with the value 'origin is not on github.com: no token, no GitHub Release, the push runs on this machine with your credentials'"
+            },
+            {
+              "from": "T1.1",
+              "name": "pending line, non-GitHub",
+              "signature": "<tag> is HEAD: apply makes sure the tag is pushed"
+            },
+            {
+              "from": "T1.1",
+              "name": "skip item, non-GitHub apply",
+              "signature": "info item 'GitHub Release' with the value '<tag> skipped: the remote origin is not on github.com'"
+            },
+            {
+              "from": "T1.1",
+              "name": "push item",
+              "signature": "ok item 'push' with the value '<main branch> and <tag>'"
+            }
+          ],
+          "status": "pending"
+        },
+        {
+          "id": "T1.4",
+          "title": "Write the test that runs start, commit and check in a repository with a non-GitHub origin",
+          "depends": [],
+          "owner": "bash-author",
+          "inputs": [
+            {
+              "ref": "tests/git-start/run.sh",
+              "why": "the fixture and case form of the start suite"
+            },
+            {
+              "ref": "tests/git-commit/run.sh",
+              "why": "how a commit is run with a stub provider"
+            },
+            {
+              "ref": "tests/git-check/run.sh",
+              "why": "how check is run on a throwaway repository"
+            },
+            {
+              "ref": "PLAN-plugin-03:D6",
+              "why": "start, commit and check are proven on a non-GitHub origin; pr and branch-cleanup stay GitHub-only"
+            }
+          ],
+          "writes": [
+            {
+              "scope": ".",
+              "paths": [
+                "tests/git-loop/non-github.sh"
+              ]
+            }
+          ],
+          "verify": {
+            "run": "bash tests/git-loop/non-github.sh && node_modules/.bin/shellcheck tests/git-loop/non-github.sh",
+            "from": "environment fact: the test script exits 0 when all its cases hold and is shellcheck clean"
+          },
+          "brief": {
+            "arguments": "No arguments; BU_ROOT must be set; needs docker and the plugin node_modules (commitlint), as the sibling suites do. Header lines as in tests/git-start/run.sh; unset PROJECT_ROOT, AOS_ROOT, SESSION_DIR and AOS_TIER_CHAIN; GH_TOKEN unset and TOKEN_SERVICE_URL=http://127.0.0.1:9. Fixture: a throwaway repository with a components.yaml of one component, a .agentic-os directory, git config user.name, user.email and core.hooksPath /dev/null, one commit on master. Cases, each for two origins, a bare repository in the temp directory that was fetched (origin/master exists and equals master) and git@git.example.com:acme/app.git that was never fetched (origin/master is unknown): app git start feat demo creates and switches to feat/demo and exits 0 (for the unfetched origin the sync check only warns); app git commit --message 'feat(demo): add a file' --yes <file> commits and exits 0; app git check exits 0 and prints '<component>: ok'; a message that commitlint refuses is refused for both origins; and no case asks the token service, calls gh or prints a github.com text. A stub gh and a stub curl first on the host PATH record every call to a file in the temp directory, and a case asserts the file is empty for each origin; the fixture exports PLUGIN_ROOT and PLUGIN_LIB as tests/git-start/run.sh does.",
+            "output": "One line per case, ok <case> or FAIL <case>; exit 0 when all hold, 1 otherwise.",
+            "pattern": "tests/git-start/run.sh: the form of a case script of the daily loop",
+            "target": "new"
+          },
+          "why": "The loop commands were judged free of GitHub by reading the code only; a developer who works on git.edotz.de needs them proven on that kind of origin.",
+          "result": "A test that proves start, commit and check on a non-GitHub origin, fetched and unfetched.",
+          "done": "bash tests/git-loop/non-github.sh prints one ok line per case and exits 0.",
+          "fails": "Without it a hidden GitHub dependency of start, commit or check shows only when a developer on a non-GitHub repository hits it.",
+          "carries": [
+            "PLAN-plugin-03:D6",
+            "PLAN-plugin-03:D7",
+            "PLAN-plugin-03:D10"
+          ],
+          "status": "pending"
+        },
+        {
+          "id": "T1.3",
+          "title": "Describe the non-GitHub release and the GitHub-only commands in the manuals",
+          "depends": [
+            "T1.1",
+            "T1.2",
+            "T1.4"
+          ],
+          "owner": "inline",
+          "inputs": [
+            {
+              "ref": "docs/release-and-promote.md",
+              "why": "the apply steps, the README markers, the tokens table, the pending case and the promote section say github.com only"
+            },
+            {
+              "ref": "docs/command-reference.md",
+              "why": "the release entry names the App and the GitHub Release; pr, promote and branch-cleanup are described as GitHub commands"
+            },
+            {
+              "ref": "docs/architecture.md",
+              "why": "the table of libraries lists remote.sh and its functions, and the test suites table lists the tests"
+            },
+            {
+              "ref": "T1.1",
+              "why": "the exact behavior and output lines to describe"
+            },
+            {
+              "ref": "PLAN-plugin-03:D3",
+              "why": "promote stays github.com only"
+            },
+            {
+              "ref": "PLAN-plugin-03:D6",
+              "why": "start, commit and check work on a non-GitHub origin; pr and branch-cleanup do not"
+            },
+            {
+              "ref": "skills/references/git-workflow/release-and-promote.md",
+              "why": "the skill reference says release needs the token service and creates the GitHub Release"
+            },
+            {
+              "ref": "skills/blueprints/framework/git-workflow.md",
+              "why": "the skill body says a pending tag creates the GitHub Release"
+            },
+            {
+              "ref": "docs/troubleshooting.md",
+              "why": "lines 15, 27 and 83 state the github.com URL and the token service"
+            },
+            {
+              "ref": "PLAN-plugin-03:D9",
+              "why": "every file with now-false GitHub-only text is covered"
+            }
+          ],
+          "writes": [
+            {
+              "scope": ".",
+              "paths": [
+                "docs/release-and-promote.md",
+                "docs/command-reference.md",
+                "docs/architecture.md",
+                "docs/troubleshooting.md",
+                "docs/overview.md",
+                "docs/daily-loop.md",
+                "skills/references/git-workflow/release-and-promote.md",
+                "skills/blueprints/framework/git-workflow.md"
+              ]
+            }
+          ],
+          "verify": {
+            "run": "grep -q 'not on github.com' docs/release-and-promote.md && grep -q 'not on github.com' docs/command-reference.md && grep -q 'tests/git-release/non-github.sh' docs/release-and-promote.md && grep -q 'remote_push' docs/architecture.md && grep -q 'git-loop' docs/architecture.md && grep -q 'not on github.com' skills/references/git-workflow/release-and-promote.md && grep -q 'not on github.com' docs/troubleshooting.md && grep -q 'on any origin' docs/daily-loop.md && ! grep -qF 'which must be a github.com repository' docs/release-and-promote.md && ! grep -qF 'The push goes to `origin` on github.com over HTTPS' docs/release-and-promote.md && ! grep -qF 'always use `https://github.com' docs/troubleshooting.md && ! grep -qF 'Needs: Docker and the token service.' skills/references/git-workflow/release-and-promote.md && bash ${BU_ROOT}/app compile all && bash ${BU_ROOT}/app lint snapshots",
+            "from": "environment fact: each manual carries the phrase or name it was asked to carry; the stale statements are gone, the new phrases are present, and the compile and the snapshots lint are clean"
+          },
+          "brief": {
+            "arguments": "In docs/release-and-promote.md: a section 'Release on an origin that is not on github.com' with the steps of the non-GitHub apply (no token, host push with the developer's credentials and the hooks of the repository, no GitHub Release, README with the version line only), the unchanged rule that no origin counts as the GitHub path, the pending case on a non-GitHub origin, the statement that promote needs a github.com origin, and the row for this path in the tokens table; step 2 of the apply list no longer says origin must be github.com. In docs/command-reference.md: the release entry says the token and the GitHub Release belong to a github.com origin; start, commit and check say they work on any origin; pr, promote and branch-cleanup say they need a github.com origin. In docs/architecture.md: remote_push in the entry of remote.sh, and the rows of tests/git-release/non-github.sh and tests/git-loop/non-github.sh in the test suites table. Also: docs/release-and-promote.md step 2 no longer says origin must be a github.com repository, and the push paragraph says the push goes to origin over HTTPS with the gh credential only on a github.com origin and with the host git on any other origin; docs/troubleshooting.md says the plugin's own pushes use the github.com URL and the gh credential helper only on a github.com origin, and its token-service rows apply to a github.com origin; docs/overview.md (post-release workflow row) and docs/architecture.md (the release.sh row) say the GitHub Release belongs to a github.com origin with one component; docs/daily-loop.md says start, commit and check work on any origin (the phrase 'on any origin') and pr and branch-cleanup need github.com; skills/references/git-workflow/release-and-promote.md (the line 'Needs: Docker and the token service.' and the pending tag text) and skills/blueprints/framework/git-workflow.md (the pending tag text) name the non-GitHub path with the phrase 'not on github.com'. The skill sources change, so run compile all afterwards.",
+            "output": "Three docs changed; no other file written.",
+            "pattern": "docs/release-and-promote.md: the apply, tokens and pending sections the new text sits beside",
+            "target": "change"
+          },
+          "why": "The manuals state that origin must be a github.com repository, which stops being true for release, start, commit and check.",
+          "result": "A reader learns which origins take which path and which commands need github.com.",
+          "done": "The verify run exits 0 and each manual names what it was asked to carry.",
+          "carries": [
+            "PLAN-plugin-03:D1",
+            "PLAN-plugin-03:D2",
+            "PLAN-plugin-03:D3",
+            "PLAN-plugin-03:D6",
+            "PLAN-plugin-03:D9"
+          ],
+          "status": "pending"
+        }
+      ],
+      "gate": {
+        "run": "bash tests/git-release/non-github.sh && bash tests/git-loop/non-github.sh && bash tests/git-remote/run.sh && bash tests/git-release/dry-run.sh && bash tests/git-release/multi.sh"
+      }
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D1",
+      "question": "What does the README get between the release markers on a non-GitHub origin?",
+      "chosen": "Only 'Version <version>'; the link line is left out",
+      "reason": "No GitHub Release exists there, and the web address of a git.edotz.de tag cannot be derived from the remote URL.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D2",
+      "question": "Which origins take the non-GitHub path?",
+      "chosen": "An origin that exists and is not on github.com; a github.com origin and a repository with no origin keep today's path",
+      "reason": "The existing dry-run fixtures have no origin and expect the GitHub wording, and remote_on_github returns 1 for a missing remote too.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "durable",
+      "status": "decided"
+    },
+    {
+      "id": "D3",
+      "question": "Does promote also learn the non-GitHub origin?",
+      "chosen": "No: promote stays github.com only and the manual says so",
+      "reason": "The goal of B-4 names the release command only, the first target needs only a tag, and promote on another host depends on how that host protects a branch.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "durable",
+      "status": "decided"
+    },
+    {
+      "id": "D4",
+      "question": "How does the host push run?",
+      "chosen": "A new function remote_push in bin/lib/remote.sh that runs the git of the host, called by release.sh",
+      "reason": "The framework prefers a library function to a raw call, remote.sh already holds the remote helpers, and the tool image has no SSH keys, so the push cannot run in it.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D5",
+      "question": "How is the non-GitHub apply proved?",
+      "chosen": "By a fixture test against a local bare repository; the live proof is the developer's first release of protect-technikschutz",
+      "reason": "A bare repository is a non-GitHub origin that needs no network, key or token service, and a live task would push a real release to another repository.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D6",
+      "question": "How far does the plan go for the daily loop on a non-GitHub origin?",
+      "chosen": "start, commit and check are proven on a non-GitHub origin by a test of their own; the manuals say that pr, promote and branch-cleanup need a github.com origin",
+      "reason": "The developer wants /git:start and the rest of the loop in non-GitHub repositories; the code shows no GitHub dependency in them, but that was judged by reading only.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "durable",
+      "status": "decided"
+    },
+    {
+      "id": "D7",
+      "question": "Is each test a task of its own?",
+      "chosen": "Yes: the release and push tests and the loop test are separate tasks written by a second author",
+      "reason": "A defect in the code is not copied into its own proof, at the cost of one more author run and review.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D8",
+      "question": "Does the non-GitHub host push run the hooks of the repository?",
+      "chosen": "No: remote_push runs git with core.hooksPath /dev/null, as the release commit and the GitHub push do.",
+      "reason": "The release gate has already run the minimum check; a pre-push hook that failed afterwards would only strand the release commit and the tag (PLAN-plugin D37).",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D9",
+      "question": "Which files with now-false GitHub-only text does the manuals task cover?",
+      "chosen": "All of them: the three planned manuals plus troubleshooting, overview, daily-loop, the skill reference and the skill blueprint; the manuals task depends on all three other tasks and ends with compile all and lint snapshots.",
+      "reason": "Eight files state that the release needs github.com or the token service and no task wrote them; PLAN-plugin-02 had the same gap and fixed it the same way (its D14).",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D10",
+      "question": "How are the proofs of the tasks made able to fail?",
+      "chosen": "T1.1 verify greps remote_push in both files; the two test tasks put a stub gh and a stub curl on the host PATH and assert no call; the manuals verify greps the new and the removed phrases; the briefs name the fixture setup; the release and push test task has target change.",
+      "reason": "The verify of the code task passed with no change, nothing trapped gh or a token request, and the greps proved presence only.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    },
+    {
+      "id": "D11",
+      "question": "Does the release and push test cover several components and a failed push?",
+      "chosen": "Yes: a two-component case where the second push is rejected, the first tag is on the origin and a rerun pushes the rest.",
+      "reason": "A failed push stranded the earlier component's tag in PLAN-plugin T3.6; T1.1 pushes per component and the fixture had one component only.",
+      "by": "owner",
+      "date": "2026-12-02",
+      "scope": "plan-only",
+      "status": "decided"
+    }
+  ],
+  "review_reports": [
+    {
+      "lens": "order",
+      "path": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-03/plan-review-order.md"
+    },
+    {
+      "lens": "registrations",
+      "path": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-03/plan-review-registrations.md"
+    },
+    {
+      "lens": "assumed-code",
+      "path": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-03/plan-review-assumed-code.md"
+    },
+    {
+      "lens": "precedent",
+      "path": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-03/plan-review-precedent.md"
+    },
+    {
+      "lens": "proofs",
+      "path": "/home/ohoeft/workspace/edotz.git-workflow/.claude/session/a24bcf21/reports/PLAN-plugin-03/plan-review-proofs.md"
+    }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-02",
+      "change": "Review round 1: hooks off for the host push (D8), all files with stale GitHub-only text join the manuals task (D9), proofs that can fail (D10) and a two-component failed-push case (D11)",
+      "affects": [
+        "T1.1",
+        "T1.2",
+        "T1.3",
+        "T1.4",
+        "D8",
+        "D9",
+        "D10",
+        "D11"
+      ],
+      "reason": "The five lenses found stale GitHub-only text in files no task wrote, a code task whose verify passes with no change, no trap for gh or a token request, no failed-push case with several components, and an unproven pre-push hook on the host push",
+      "by": "claude"
+    }
+  ]
+}
