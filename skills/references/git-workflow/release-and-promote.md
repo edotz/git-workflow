@@ -24,9 +24,11 @@ The dry run changes nothing and exits 0 when it can plan.
 | `pending — <tag> is HEAD` | the tag is on `HEAD` already | ask what the tag is, see below |
 
 - A pending tag after a migration is a baseline tag: it marks a version released before the
-  plugin, and the apply would only push the tag and, in a repository of one component, create its GitHub Release.
+  plugin, and the apply would only push the tag and, in a repository of one component on a
+  github.com origin, create its GitHub Release.
 - A pending tag after an interrupted apply needs the apply: it pushes the tag and, in a repository
-  of one component, creates the GitHub Release, with no new commit.
+  of one component on a github.com origin, creates the GitHub Release, with no new commit. On an
+  origin that is not on github.com it pushes the tag only.
 - Ask the developer which case it is before the apply.
 
 ## Apply a release
@@ -34,16 +36,23 @@ The dry run changes nothing and exits 0 when it can plan.
 - Refused with exit 1: the current branch is not the main branch, the working tree is dirty, or
   the minimum check is red.
 - Refused with exit 3: `user.name` or `user.email` is unset, or a version file is refused.
-- Needs: Docker and the token service.
-- Effect, per component: the version files and `CHANGELOG.md`, the release commit
-  `chore(<component>): release <tag>` on the main branch, the tag and, in a repository of one component,
-  the GitHub Release, all as the App. A repository of several components makes no GitHub Release.
+- Needs: Docker, and the token service on a github.com origin.
+- Effect on a github.com origin, per component: the version files and `CHANGELOG.md`, the release
+  commit `chore(<component>): release <tag>` on the main branch, the tag and, in a repository of one
+  component, the GitHub Release, all as the App. A repository of several components makes no
+  GitHub Release.
+- Effect on an origin that is not on github.com: the same files, commit and tag, pushed from the
+  host with the developer's own credentials; no token, no GitHub Release, and the README gets the
+  version line only.
+- A push the remote rejects leaves the release commit and the tag local; the next apply finds the
+  tag pending and pushes it, with no second release commit.
 - Variants: `--pre <channel>` with a lower case channel such as `rc`; `--draft` leaves the GitHub
   Release unpublished.
 - A wrong release is corrected by a new release.
 
 ## Before a promote
 
+- Promote needs a github.com origin; an origin that is not on github.com is refused.
 - Promote accepts a tag whose commit is `chore(<component>): release <tag>`; a baseline tag or a
   hand made tag is refused.
 - Nothing to do when both branch settings are `master`, or when the release branch is at the tag.

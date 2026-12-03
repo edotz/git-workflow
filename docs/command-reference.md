@@ -42,7 +42,7 @@ Settings come from the environment. The `.env` file of the project root is loade
 | `PACKAGE_FILE` | workflow-status | File that holds the version | `package.json` |
 | `CLAUDE_BIN` | commit | Optional path of the Claude CLI that drafts messages | the `claude` on `PATH` |
 
-Credentials are not environment settings of this table. `pr`, `split` (dry run) and `branch-cleanup` use the developer's gh login (`gh auth token`). `release`, `promote`, `split` (apply) and `rules-sync` (apply) take a short-lived installation token of the App from the token service. See [github-app-and-token-service.md](github-app-and-token-service.md).
+Credentials are not environment settings of this table. `pr`, `split` (dry run) and `branch-cleanup` use the developer's gh login (`gh auth token`). `release`, `promote`, `split` (apply) and `rules-sync` (apply) take a short-lived installation token of the App from the token service; `release` on an origin that is not on github.com takes none and pushes with the developer's own credentials. See [github-app-and-token-service.md](github-app-and-token-service.md).
 
 ## Daily loop commands
 
@@ -59,7 +59,7 @@ bash ${BU_ROOT}/app git start <type> <name>
 | `type` | yes | One of `feat fix docs style refactor perf test build ci chore`. |
 | `name` | yes | Lower case letters and digits, with single hyphens. |
 
-Reads `GIT_WORKFLOW_MAIN_BRANCH`. Needs Docker for the check of existing branches.
+Reads `GIT_WORKFLOW_MAIN_BRANCH`. Needs Docker for the check of existing branches. Works on any origin: it reads the remote-tracking refs of `origin`, and without `origin/<main>` it prints a warning and goes on.
 
 Exit codes: 0, 1 (branch exists locally or on origin, local main differs from `origin/<main>`, git refuses the switch), 2 (usage, unknown type, invalid name), 4 (Docker missing).
 
@@ -85,7 +85,7 @@ bash ${BU_ROOT}/app git commit [--message <text>] [--yes] [<paths>...]
 | `-m, --message <text>` | The message. No draft is made. |
 | `--yes` | Skip the confirmation. Only together with `--message`. |
 
-Reads the git identity (`user.name`, `user.email`) and `CLAUDE_BIN`, optionally. Needs Docker. The confirmation reads standard input: `y` or `yes` commits, anything else cancels.
+Reads the git identity (`user.name`, `user.email`) and `CLAUDE_BIN`, optionally. Needs Docker. Works on any origin: it reads no remote. The confirmation reads standard input: `y` or `yes` commits, anything else cancels.
 
 Exit codes: 0, 1 (nothing to commit in the paths, nothing staged when no path is named, not confirmed, the message is empty, git refused the commit), 2 (no provider and no `--message`), 3 (lint refused the message, git identity not set), 4 (Docker missing).
 
@@ -121,7 +121,7 @@ bash ${BU_ROOT}/app git check [component]
 |---|---|
 | `component` | Name of one component of `components.yaml`. Without it, every component is checked. |
 
-Reads `components.yaml` and the commit history. Runs the declared commands on the host, from the repository root. Needs no Docker.
+Reads `components.yaml` and the commit history. Runs the declared commands on the host, from the repository root. Needs no Docker. Works on any origin: it reads no remote.
 
 Exit codes: 0 (every component ok), 1 (one or more components red), 3 (`components.yaml` not valid), 4 (the named component is not declared).
 
@@ -151,7 +151,7 @@ bash ${BU_ROOT}/app git pr [--dry-run] [--draft]
 | `-n, --dry-run` | Print the branch, the title and the body. Change nothing. |
 | `-d, --draft` | Open the pull request as a draft. |
 
-Reads `GIT_WORKFLOW_MAIN_BRANCH`. The apply takes the developer's token from `gh auth token` and does not read `GH_TOKEN` from the environment. The dry run needs no login and no Docker; it needs commitlint in the plugin root. The apply needs Docker and the gh login.
+Reads `GIT_WORKFLOW_MAIN_BRANCH`. The apply takes the developer's token from `gh auth token` and does not read `GH_TOKEN` from the environment. The dry run needs no login and no Docker; it needs commitlint in the plugin root. The apply needs Docker and the gh login. It needs a github.com origin: the address of the pull request is built from the owner and the name of `origin`, and an origin on another host has no pull request to open.
 
 Exit codes: 0, 1 (current branch is the main branch, detached `HEAD`, the minimum check is red, no commit the main branch lacks), 3 (title refused by commitlint, no developer login), 4 (no remote `origin`, git cannot list the commits, gh or Docker missing).
 
@@ -195,7 +195,7 @@ bash ${BU_ROOT}/app git branch-cleanup [--dry-run] [--force] [--local-only | --r
 | `-l, --local-only` | Analyse local branches only. |
 | `-r, --remote-only` | Analyse remote branches only. |
 
-Reads `GIT_WORKFLOW_MAIN_BRANCH`, `GIT_WORKFLOW_RELEASE_BRANCH`, `GIT_WORKFLOW_LEGACY_BRANCHES`, `PLUGIN_EDOTZ_GIT_WORKFLOW_STALE_DAYS`, and the gh login (for the merged pull request lookup and for the deletion of remote branches). Runs `git fetch --prune origin` first. Needs Docker for the lookup and the remote deletion.
+Reads `GIT_WORKFLOW_MAIN_BRANCH`, `GIT_WORKFLOW_RELEASE_BRANCH`, `GIT_WORKFLOW_LEGACY_BRANCHES`, `PLUGIN_EDOTZ_GIT_WORKFLOW_STALE_DAYS`, and the gh login (for the merged pull request lookup and for the deletion of remote branches). Runs `git fetch --prune origin` first. Needs Docker for the lookup and the remote deletion. It needs a github.com origin for the remote branches: on another origin it prints `kept the remote branches` and deletes local branches only.
 
 Exit codes: 0, 1 (not a git repository).
 
@@ -291,7 +291,7 @@ These commands are described at reference level. The process is in [release-and-
 
 ### release
 
-Releases every component whose commits since its latest stable tag make a release. Dry run prints the plan; apply makes the release commit `chore(<component>): release <tag>`, the tag, the push, and, in a repository of one component, the GitHub Release. A repository of several components makes no GitHub Release: its tags are enough.
+Releases every component whose commits since its latest stable tag make a release. Dry run prints the plan; apply makes the release commit `chore(<component>): release <tag>`, the tag, the push, and, in a repository of one component on a github.com origin, the GitHub Release. A repository of several components makes no GitHub Release: its tags are enough. An origin that is not on github.com takes the host path: no token, no GitHub Release, and the push runs on the developer's machine with the developer's credentials. See [release-and-promote.md](release-and-promote.md#release-on-an-origin-that-is-not-on-githubcom).
 
 ```text
 bash ${BU_ROOT}/app git release (--dry-run | --apply) [--draft] [--pre <channel>]
@@ -300,26 +300,26 @@ bash ${BU_ROOT}/app git release (--dry-run | --apply) [--draft] [--pre <channel>
 | Option | Meaning |
 |---|---|
 | `-n, --dry-run` | Per component: the next version, the tag, the files and the notes. Change nothing. |
-| `-a, --apply` | Make the release commit, the tag, push them, and, in a repository of one component, create the GitHub Release. |
-| `-d, --draft` | Leave the GitHub Release unpublished. No effect in a repository of several components. |
+| `-a, --apply` | Make the release commit, the tag, push them, and, in a repository of one component on a github.com origin, create the GitHub Release. |
+| `-d, --draft` | Leave the GitHub Release unpublished. No effect in a repository of several components or on an origin that is not on github.com. |
 | `-p, --pre <channel>` | Make a pre-release of this channel, lower case letters, for example `rc`. |
 
-Reads `GIT_WORKFLOW_MAIN_BRANCH`, `TOKEN_SERVICE_URL`, `TOKEN_SERVICE_PORT`. Needs Docker. Apply needs the token service running and the git identity set.
+Reads `GIT_WORKFLOW_MAIN_BRANCH`, `TOKEN_SERVICE_URL`, `TOKEN_SERVICE_PORT`. Needs Docker. Apply on a github.com origin needs the token service running; apply on any origin needs the git identity set. The apply on an origin that is not on github.com needs no token service.
 
-Exit codes: 0, 1 (runtime failure), 2 (neither or both of `--dry-run` and `--apply`), 3 (git identity not set for apply).
+Exit codes: 0, 1 (runtime failure, a push the remote rejected), 2 (neither or both of `--dry-run` and `--apply`), 3 (git identity not set for apply), 4 (no remote `origin`).
 
 ```bash
 bash ${BU_ROOT}/app git release --dry-run
 bash ${BU_ROOT}/app git release --apply --pre rc
 ```
 
-Expected output of the dry run: a header `release <component>` per component with the lines `version`, `tag` and `files`, then the notes. Apply does the steps listed above and leaves master unchanged apart from the release commit.
+Expected output of the dry run: a header `release <component>` per component with the lines `version`, `tag` and `files`, then the notes. On an origin that is not on github.com a header `release origin` with the line `remote` comes first. Apply does the steps listed above and leaves master unchanged apart from the release commit.
 
 It never releases a component that has no release-making commit since its tag, and the dry run never tags or pushes.
 
 ### promote
 
-Moves the release branch to the commit of a release tag. It never moves the branch to the head of `master`. A fast-forward needs no confirmation. When the release branch is not an ancestor of the tag commit, the command is in baseline mode and needs `--confirm`.
+Moves the release branch to the commit of a release tag. It needs a github.com origin and refuses another one. It never moves the branch to the head of `master`. A fast-forward needs no confirmation. When the release branch is not an ancestor of the tag commit, the command is in baseline mode and needs `--confirm`.
 
 ```text
 bash ${BU_ROOT}/app git promote <tag> (--dry-run | --apply) [--confirm <owner/repo>]

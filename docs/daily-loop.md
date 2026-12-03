@@ -2,6 +2,8 @@
 
 The daily loop takes one change from a clean `master` to a merged pull request. Each step is one `app git` command, and each command has a slash command in Claude Code. The same steps are listed in [The loop in Claude Code](#the-loop-in-claude-code).
 
+`start`, `commit` and `check` work on any origin, GitHub or not. `pr` and `branch-cleanup` need a github.com origin: `pr` opens a GitHub pull request, and `branch-cleanup` deletes remote branches only on github.com. A repository on another host (for example `git.edotz.de`) runs the loop with `start`, `commit` and `check` and merges the branch itself.
+
 The loop is strict about commit messages on purpose. A pull request is squash-merged, so its title becomes the only commit of the change on `master`. The release version is counted from the subjects of those commits. A wrong title is a wrong release note, and it can be a wrong version. Every step therefore checks the message before it leaves your machine.
 
 ## Prerequisites

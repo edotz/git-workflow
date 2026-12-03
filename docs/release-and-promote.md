@@ -1,6 +1,6 @@
 # Release and promote
 
-This manual covers how the plugin decides a version, how `app git release` makes the release commit, tag and GitHub Release, and how `app git promote` moves the release branch to a release. For the monorepo split to child repositories see [Monorepo and split](monorepo-and-split.md). For the command options see [Command reference](command-reference.md).
+This manual covers how the plugin decides a version, how `app git release` makes the release commit and the tag (and the GitHub Release on a github.com origin), and how `app git promote` moves the release branch to a release. For the monorepo split to child repositories see [Monorepo and split](monorepo-and-split.md). For the command options see [Command reference](command-reference.md).
 
 ## The common path
 
@@ -11,7 +11,7 @@ This manual covers how the plugin decides a version, how `app git release` makes
    bash ${BU_ROOT}/app git release --dry-run
    ```
 
-3. Apply it. This makes the release commit, the tag, the push and, in a repository of one component, the GitHub Release:
+3. Apply it. This makes the release commit, the tag, the push and, in a repository of one component on a github.com origin, the GitHub Release. An origin that is not on github.com takes [another path](#release-on-an-origin-that-is-not-on-githubcom) with no GitHub Release:
 
    ```bash
    bash ${BU_ROOT}/app git release --apply
@@ -122,18 +122,18 @@ If a component has nothing to release and no pending tag, it is not listed.
 The apply runs per component, in the order of `components.yaml`. A component is finished before the next one starts.
 
 1. Refuse unless the current branch is the main branch (`GIT_WORKFLOW_MAIN_BRANCH`, default `master`) and the working tree is clean. Nothing is changed when this fails.
-2. Read the remote `origin`, which must be a github.com repository, and the developer's `user.name` and `user.email`. The release commit is made with that identity.
-3. Fetch one installation token of the GitHub App for the `contents` set (see [Tokens and where things go](#tokens-and-where-things-go)).
+2. Read the developer's `user.name` and `user.email`. The release commit is made with that identity. Read the owner and the name of `origin` when it is on github.com; an origin on another host takes [the path below](#release-on-an-origin-that-is-not-on-githubcom) and skips steps 3, 4.6, 4.7 and 6. A repository with no `origin` is refused.
+3. On a github.com origin, fetch one installation token of the GitHub App for the `contents` set (see [Tokens and where things go](#tokens-and-where-things-go)).
 4. For each component to release:
    1. Write the version into the `version_files`.
    2. Prepend the release notes to `CHANGELOG.md` (created when missing).
    3. Rewrite the lines between the README markers, when the README has them (see below).
    4. Commit the files as `chore(<name>): release <tag>`, with the hooks of the repository switched off. If the commit fails, the files are restored.
    5. Create the tag `<tag>` on the release commit.
-   6. Push `HEAD` to the main branch and the tag to `origin`, as the App.
-   7. Create the GitHub Release of the tag, when it does not exist and the repository has one component. Its notes are generated from the tag, not from the dry run. A repository of several components makes none and prints `skipped`.
+   6. Push `HEAD` to the main branch and the tag to `origin`, as the App (github.com origin).
+   7. Create the GitHub Release of the tag, when it does not exist and the repository has one component (github.com origin). Its notes are generated from the tag, not from the dry run. A repository of several components makes none and prints `skipped`.
 5. For each pending component: push the tag and, in a repository of one component, create its GitHub Release when missing.
-6. Drop the token.
+6. On a github.com origin, drop the token.
 
 Commit subjects the release writes, with the names of the example repositories:
 
@@ -142,7 +142,7 @@ Commit subjects the release writes, with the names of the example repositories:
 | single, component `object` | `chore(object): release v1.1.0` | `v1.1.0` |
 | monorepo, component `api` | `chore(api): release api/v1.1.0` | `api/v1.1.0` |
 
-The README markers are the two lines `<!-- release:start -->` and `<!-- release:end -->`. Between them the release writes `Version <version>` and a link to the GitHub Release. A README without both markers, or a missing README, is left alone and the output says so.
+The README markers are the two lines `<!-- release:start -->` and `<!-- release:end -->`. Between them the release writes `Version <version>` and, on a github.com origin, a link to the GitHub Release; an origin that is not on github.com gets the `Version <version>` line only. A README without both markers, or a missing README, is left alone and the output says so.
 
 The GitHub Release is created with the tag as title. A pre-release version creates a pre-release. `--draft` leaves it unpublished. When the repository has more than one component, the release is created with `--latest=false`, so that `releases/latest` is not moved by one component.
 
@@ -153,16 +153,17 @@ The GitHub Release is created with the tag as title. A pre-release version creat
 | `--dry-run` | print the proposal, change nothing |
 | `--apply` | make the release, as described above |
 | `--pre <channel>` | release a pre-release of this channel (lower case letters) |
-| `--draft` | create the GitHub Release as a draft for a person to publish. The tag is still pushed. No effect in a repository of several components. Not covered by the tests |
+| `--draft` | create the GitHub Release as a draft for a person to publish. The tag is still pushed. No effect in a repository of several components and on an origin that is not on github.com. Not covered by the tests |
 
 ### Tokens and where things go
 
 | Step | Credential | Token set |
 |---|---|---|
 | dry run | none, reads local history only | none |
-| release commit, push of `master` and the tag, GitHub Release | installation token of `git-workflow-app` | `contents` |
+| release commit, push of `master` and the tag, GitHub Release, github.com origin | installation token of `git-workflow-app` | `contents` |
+| release commit and push of `master` and the tag, origin not on github.com | the credentials of the developer for that remote (SSH key or credential helper) | none |
 
-The push goes to `origin` on github.com over HTTPS. The release commit is pushed straight to `master`. The `master` ruleset requires a pull request, but the App is the bypass actor of that ruleset, so the push passes. This is why a release commit does not show up as a pull request. See [Rulesets and CI](rulesets-and-ci.md) and [GitHub App and token service](github-app-and-token-service.md).
+On a github.com origin the push goes to `origin` over HTTPS. On any other origin the git of the developer's machine pushes with the developer's credentials and no hook of the repository, and no token is requested. The release commit is pushed straight to `master`. The `master` ruleset requires a pull request, but the App is the bypass actor of that ruleset, so the push passes. This is why a release commit does not show up as a pull request. See [Rulesets and CI](rulesets-and-ci.md) and [GitHub App and token service](github-app-and-token-service.md).
 
 ### The pending case
 
@@ -172,6 +173,8 @@ A component is pending when its tag is on `HEAD` already. This happens after a b
 [release object]
    pending — v1.0.0 is HEAD: apply makes sure the tag is pushed and the GitHub Release exists
 ```
+
+On an origin that is not on github.com the line reads `<tag> is HEAD: apply makes sure the tag is pushed`, and the apply makes no GitHub Release.
 
 The apply of a pending component pushes the tag and creates the GitHub Release when it is missing. It makes no new commit and no new version. When both exist, the apply prints that the GitHub Release exists and finishes. A repository of several components prints `apply makes sure the tag is pushed` and makes no GitHub Release.
 
@@ -184,6 +187,43 @@ After an interrupted apply, run the apply again. The pilot of the plugin stopped
 Each component that changed gets its own release commit and tag, and in a repository of one component its GitHub Release, one after the other, in the order of `components.yaml`. If two components changed in one commit, both are released. Their release commits follow each other on `master`.
 
 The minimum check runs for every component to release before anything is written. One red component refuses the whole release and nothing is changed.
+
+## Release on an origin that is not on github.com
+
+The command reads `origin` once and takes one of two paths. `components.yaml` holds no key for it; the remote is the only source.
+
+| Origin | Path |
+|---|---|
+| exists and is on github.com | the App path above: token, push as the App, GitHub Release |
+| exists and is not on github.com | the host path below |
+| does not exist | refused by the apply: the repository has no remote `origin` |
+
+- A URL counts as github.com when its host is `github.com` or `www.github.com` in any letter case, in the `https`, `http`, `ssh://`, `git://` or scp form.
+- Any other host is not github.com: GitHub Enterprise, `git.edotz.de` and an SSH alias of a `~/.ssh/config` entry such as `git@gh-work:owner/repo.git` take the host path.
+- An SSH alias of github.com therefore makes the GitHub Release be skipped; the dry run names this in its `remote` line.
+
+The dry run prints one extra line before the components:
+
+```text
+[release origin]
+   remote — origin is not on github.com: no token, no GitHub Release, the push runs on this machine with your credentials
+```
+
+The apply on the host path runs the steps above with these differences:
+
+1. It requests no token, runs no `gh` and needs no token service.
+2. It makes the release commit and the tag in the tool image, as on the App path.
+3. It pushes `HEAD` to the main branch and the tag with the `git` of your machine, with your credentials, and with the hooks of the repository switched off.
+4. It prints `GitHub Release — <tag> skipped: the remote origin is not on github.com` and makes no GitHub Release.
+5. It writes only `Version <version>` between the README markers.
+
+A push the remote rejects ends the apply with one line: `the push to origin failed: the release commit and the tag <tag> stay local: fix the cause git printed above, then run apply again`. The next apply finds the tag pending, pushes it and makes no second release commit.
+
+In a repository of several components each component is pushed when it is finished. A rejected push of a later component leaves the tags of the earlier ones on the origin; the next apply pushes the rest.
+
+`promote`, `pr` and `branch-cleanup` need a github.com origin. `promote` refuses another origin, `pr` builds the GitHub address of the pull request from the owner and the name of `origin`, and `branch-cleanup` keeps the remote branches of another origin. `start`, `commit` and `check` work on any origin.
+
+The tests `tests/git-release/non-github.sh` (apply, repeat, rejected push, two components, github.com and no origin) and `tests/git-loop/non-github.sh` (`start`, `commit`, `check`) prove this path against local bare repositories. A push over SSH to a real host is proved by the first real release.
 
 ## Worked example: single-component repository
 
@@ -275,7 +315,7 @@ Do not work around the empty proposal by editing `version_files` or by adding a 
 
 ## Promote
 
-`app git promote <tag>` moves the release branch to the commit of a release tag. The release branch is `GIT_WORKFLOW_RELEASE_BRANCH` (see [Configuration](git-workflow-configuration.md)). If it equals the main branch, the command prints `nothing to promote` and stops.
+`app git promote <tag>` moves the release branch to the commit of a release tag. It needs a github.com origin; on another origin it is refused. The release branch is `GIT_WORKFLOW_RELEASE_BRANCH` (see [Configuration](git-workflow-configuration.md)). If it equals the main branch, the command prints `nothing to promote` and stops.
 
 ```bash
 bash ${BU_ROOT}/app git promote <tag> --dry-run
