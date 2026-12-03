@@ -109,6 +109,7 @@ The release branch and the legacy branches have their own rulesets in both stage
 | Pull request title lint | Yes: `app git pr` lints the title before it pushes | Yes: the title of the pull request |
 | Declared checks of `components.yaml` | Yes: `app git check`, the pre-push shim, `app git pr`, `app git release` | Yes: `status-checks.yml` runs them on each pull request |
 | Opening the pull request | Yes: `app git pr`, as the developer | No |
+| Merge into the main branch of an origin that is not on github.com | Yes: `app git merge`, with your credentials | No |
 | Release commit, tag, push, GitHub Release (one component, github.com origin only) | Yes: `app git release --apply`, as the App; on an origin that is not on github.com the push uses your own credentials and no GitHub Release is made | No |
 | Promote, split, rulesets | Yes: `app git promote`, `split`, `rules-sync`, as the App | No |
 | Squash merge | No: on GitHub, by the developer | No |

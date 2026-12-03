@@ -53,8 +53,24 @@ every step below.
 - Refusal: a title that commitlint refuses, with the squash suffix ` (#9999)` appended, is refused
   before the push. Shorten the title by renaming the branch or squashing the commits into one.
 - Refusal: the main branch, a red minimum check and a branch with no commit of its own.
+- Refusal: an origin that is not on github.com, a dry run too; use `merge` there.
 - Apply: `pr` pushes with the developer's `gh` login and prints the pull request URL.
 - Ask the developer before the apply: it pushes a branch and opens a pull request.
+
+## Merge on an origin that is not on github.com
+
+- Dry run: `merge --dry-run` fetches the main branch of `origin` and prints the branch, the subject
+  of the merge commit and the commits that join the main branch; nothing is written.
+- Subject: `chore: merge <branch>`, or `--message` with a conventional subject. A `feat`, `fix`
+  or `perf` type and a breaking change are refused: the commits of the branch count already.
+- Refusal: the main branch, a github.com origin, no origin, a dirty tree, a main branch that
+  differs from `origin`, a red minimum check and a branch with no commit of its own.
+- Apply: `merge --apply` merges with `--no-ff`, pushes the main branch with the developer's
+  credentials and deletes the merged local branch.
+- Left to the developer: pushing the branch to `origin` and deleting it there.
+- After a rejected push the merge commit stays on the main branch; run `merge --apply` again from
+  the branch to push it.
+- Ask the developer before the apply: it pushes the main branch.
 
 ## After the merge
 

@@ -64,7 +64,8 @@ One line per script in `bin/modules/git/`. The name is the `app git` command; th
 | `commit.sh` | `commit` | Stages the paths, drafts or takes the message, lints it with `lint-commit.sh`, asks for confirmation unless `--yes` with `--message`, commits as the developer; restores the index when the commit fails |
 | `lint-commit.sh` | `lint-commit` | Runs the commitlint binary of `node_modules` on one commit message file with `commitlint.config.mjs` |
 | `check.sh` | `check` | Runs `check_minimum` for every component or one named; prints `<name>: ok` or `<name>: failed`; writes nothing |
-| `pr.sh` | `pr` | Refuses the main branch and a red minimum check, lints the title, then pushes and opens the pull request with `gh` as the developer |
+| `pr.sh` | `pr` | Refuses the main branch, an origin that is not on github.com and a red minimum check, lints the title, then pushes and opens the pull request with `gh` as the developer |
+| `merge.sh` | `merge` | On an origin that is not on github.com: fetches the main branch of `origin`, refuses a differing main branch, a red check and a releasing subject, merges the branch with `--no-ff` in the tool image, pushes the main branch with `remote_push` and deletes the merged branch |
 | `release.sh` | `release` | Plans the components to release (`version_next`), checks them, prints the dry run or applies: release commit, tag, push, GitHub Release (one component, github.com origin only) as the App; an origin that is not on github.com is pushed from the host with `remote_push`, with no token and no GitHub Release |
 | `promote.sh` | `promote` | Moves the release branch to the commit of a release tag: fast forward, or baseline mode with `--confirm`; the App pushes |
 | `split.sh` | `split` | Dry run: child head, ancestry and tree difference per split component. Apply: one child per run, branch and component tags pushed as the App |
@@ -90,10 +91,10 @@ Libraries are in `bin/lib/`. Each has a guard variable `BU_STATE_<NAME>` against
 | `token.sh` | `token_fetch`, `token_drop` | Requests an installation token from the token service into `GH_TOKEN`, and drops it |
 | `component.sh` | `component_load`, `component_names`, `component_root`, `component_tag_prefix`, `component_paths`, `component_field` | Validates `components.yaml` with one jq program, fills the defaults, answers queries; `component_paths` asks pnpm for `workspace` components |
 | `version.sh` | `version_next`, `version_tag`, `version_write`, `version_cliff`, `version_latest_tag`, `version_cache_reset`, `version_notes_args` | Counts the bump with git-cliff over the range after the latest stable tag, writes version files, runs git-cliff for the notes and the CHANGELOG; `version_next` and `version_latest_tag` set `VERSION_NEXT` and `VERSION_LATEST_TAG` and keep the tag lookups until `version_cache_reset`, since each one starts the tool image |
-| `check.sh` | `check_minimum` | Lints the subjects since the latest tag with `lint-commit.sh`, then runs each declared check from the repository root; every step runs, every failure is printed |
+| `check.sh` | `check_minimum`, `check_minimum_all` | Lints the subjects since the latest tag with `lint-commit.sh`, then runs each declared check from the repository root; every step runs, every failure is printed. `check_minimum_all` does it for every loaded component |
 | `rules.sh` | `rules_load`, `rules_names`, `rules_json` | Reads `bin/config/rulesets.yaml` as JSON and builds one ruleset for a stage in the GitHub body format |
 | `split.sh` | `split_head` | Runs splitsh-lite in the tool image on the first path of a component and returns the split head |
-| `remote.sh` | `remote_slug`, `remote_exists`, `remote_on_github`, `remote_identity`, `remote_push` | Reads `owner/name` from a remote URL, tells whether the remote exists and whether it is on github.com, reads the developer's `user.name` or `user.email`, and pushes refspecs with the git of the host and no repository hook (`remote_push`); no token, no tool image |
+| `remote.sh` | `remote_slug`, `remote_exists`, `remote_on_github`, `remote_identity`, `remote_push`, `remote_fetch` | Reads `owner/name` from a remote URL, tells whether the remote exists and whether it is on github.com, reads the developer's `user.name` or `user.email`, and pushes (`remote_push`, no repository hook) and fetches (`remote_fetch`) refspecs with the git of the host; no token, no tool image |
 | `branch.sh` | `branch_create` | Creates a branch at the head of the main branch and switches to it without an upstream; refuses when the local main branch is not in sync with origin |
 | `worktree.sh` | `worktree_create`, `worktree_get_path`, `worktree_prune`, `worktree_resolve_base_branch` | Worktree location `<dir>/<repo>/<name with / as ->`, creation from the main branch, refusal when the local main branch is not in sync with origin |
 | `github.sh` | `github_ensure_authenticated`, `github_get_runs` | Reads workflow runs with `gh`; only `workflow-status` uses it |
@@ -214,10 +215,11 @@ Tests live in `tests/<area>/<case>.sh`, one area per command or library:
 | `git-cleanup` | `run.sh` | `branch-cleanup`: the dry run, the confirmation, the deletion of merged branches, the branches that are kept |
 | `git-commit` | `lint.sh`, `run.sh` | `lint-commit` (no bypass for Merge or Revert, `--help`), `commit` with a stub provider |
 | `git-loop` | `non-github.sh` | `start`, `commit` and `check` on an origin that is not on github.com, with the remote-tracking refs fetched and without them, and no host `gh` or `curl` call |
-| `git-pr` | `dry-run.sh`, `title.sh` | `pr` dry run, refusal of the main branch and of a red check; title lint |
+| `git-merge` | `run.sh` | `merge` against a bare origin: the dry run, the refusals, `--no-ff`, the host push, the deleted branch, a conflict, a rejected push and its rerun |
+| `git-pr` | `dry-run.sh`, `title.sh` | `pr` dry run, refusal of the main branch, of an origin that is not on github.com and of a red check; title lint |
 | `git-promote` | `ff.sh`, `baseline.sh` | fast-forward, dry run and refusals; baseline mode with `--confirm` |
 | `git-release` | `dry-run.sh`, `multi.sh`, `non-github.sh` | the dry run end to end, several components and a single root component; the apply on an origin that is not on github.com against bare repositories (repeat, rejected push, two components) and the unchanged github.com and no-origin paths |
-| `git-remote` | `run.sh` | the URL forms, the github.com check (http, `git://`, `www.`, letter case, an SSH alias), `remote_exists`, `remote_push`, a missing remote, the identity values |
+| `git-remote` | `run.sh` | the URL forms, the github.com check (http, `git://`, `www.`, letter case, an SSH alias), `remote_exists`, `remote_push`, `remote_fetch`, a missing remote, the identity values |
 | `git-rules` | `build.sh`, `sync.sh`, `foreign.sh` | the ruleset JSON for each stage and for the main branch setting; sync against stub `docker`, `gh`, `curl`; foreign rulesets and classic protection |
 | `git-shims` | `run.sh`, `push.sh` | installation, stale shims, `--check`, worktrees, `core.hooksPath`; a push in the tool image with the hook disabled |
 | `git-split` | `dry-run.sh`, `apply.sh` | the dry run and the apply against bare child repositories inside the monorepo's git directory |
@@ -259,7 +261,7 @@ The classification below comes from reading the code of each file and the module
 |---|---|
 | Host tools only (git, jq, bash) | `git-remote/run.sh`, `git-shims/run.sh`, `git-rules/build.sh`, `token-service/start-stop.sh` (a stub stands in for docker) |
 | Host tools and the plugin's `node_modules` (commitlint, shellcheck): run `npm install` in the plugin root first | `git-check/run.sh`, `git-commit/lint.sh`, `git-pr/title.sh`, `git-pr/dry-run.sh` |
-| Docker and the tool image (the module calls `tool_run` or `tool_image_ensure`) | `git-commit/run.sh`, `git-promote/ff.sh`, `git-promote/baseline.sh`, `git-release/dry-run.sh`, `git-release/multi.sh`, `git-release/non-github.sh`, `git-loop/non-github.sh`, `git-shims/push.sh`, `git-split/dry-run.sh`, `git-split/apply.sh`, `git-start/run.sh`, `git-status/runs.sh`, `git-version/range.sh`, `git-worktree/run.sh` |
+| Docker and the tool image (the module calls `tool_run` or `tool_image_ensure`) | `git-commit/run.sh`, `git-promote/ff.sh`, `git-promote/baseline.sh`, `git-release/dry-run.sh`, `git-release/multi.sh`, `git-release/non-github.sh`, `git-loop/non-github.sh`, `git-merge/run.sh`, `git-shims/push.sh`, `git-split/dry-run.sh`, `git-split/apply.sh`, `git-start/run.sh`, `git-status/runs.sh`, `git-version/range.sh`, `git-worktree/run.sh` |
 | Docker stubbed on `PATH`, no real Docker | `git-rules/sync.sh`, `git-rules/foreign.sh` |
 | Docker Compose, the sandbox GitHub App and its private key file (`APP_KEY_PATH`), network | `token-service/check.sh` |
 

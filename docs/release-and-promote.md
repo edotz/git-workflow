@@ -221,7 +221,7 @@ A push the remote rejects ends the apply with one line: `the push to origin fail
 
 In a repository of several components each component is pushed when it is finished. A rejected push of a later component leaves the tags of the earlier ones on the origin; the next apply pushes the rest.
 
-`promote`, `pr` and `branch-cleanup` need a github.com origin. `promote` refuses another origin, `pr` builds the GitHub address of the pull request from the owner and the name of `origin`, and `branch-cleanup` keeps the remote branches of another origin. `start`, `commit` and `check` work on any origin.
+`promote`, `pr` and `branch-cleanup` need a github.com origin. `promote` refuses another origin, `pr` refuses another origin and names `app git merge`, and `branch-cleanup` keeps the remote branches of another origin. `start`, `commit` and `check` work on any origin.
 
 The tests `tests/git-release/non-github.sh` (apply, repeat, rejected push, two components, github.com and no origin) and `tests/git-loop/non-github.sh` (`start`, `commit`, `check`) prove this path against local bare repositories. A push over SSH to a real host is proved by the first real release.
 

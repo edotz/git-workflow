@@ -26,7 +26,7 @@ Settings come from the environment. The `.env` file of the project root is loade
 
 | Variable | Read by | Meaning | Default |
 |---|---|---|---|
-| `GIT_WORKFLOW_MAIN_BRANCH` | start, pr, worktree, branch-cleanup, workflow-setup, workflow-status, release, promote, split | Main branch | `master` |
+| `GIT_WORKFLOW_MAIN_BRANCH` | start, pr, merge, worktree, branch-cleanup, workflow-setup, workflow-status, release, promote, split | Main branch | `master` |
 | `GIT_WORKFLOW_RELEASE_BRANCH` | promote, rules-sync, workflow-setup, workflow-status, branch-cleanup | Release branch | `master` |
 | `GIT_WORKFLOW_LEGACY_BRANCHES` | rules-sync, branch-cleanup | Comma separated patterns of legacy branches | unset |
 | `GIT_WORKFLOW_STAGE` | rules-sync | `development` or `production` | `development` |
@@ -151,9 +151,9 @@ bash ${BU_ROOT}/app git pr [--dry-run] [--draft]
 | `-n, --dry-run` | Print the branch, the title and the body. Change nothing. |
 | `-d, --draft` | Open the pull request as a draft. |
 
-Reads `GIT_WORKFLOW_MAIN_BRANCH`. The apply takes the developer's token from `gh auth token` and does not read `GH_TOKEN` from the environment. The dry run needs no login and no Docker; it needs commitlint in the plugin root. The apply needs Docker and the gh login. It needs a github.com origin: the address of the pull request is built from the owner and the name of `origin`, and an origin on another host has no pull request to open.
+Reads `GIT_WORKFLOW_MAIN_BRANCH`. The apply takes the developer's token from `gh auth token` and does not read `GH_TOKEN` from the environment. The dry run needs no login and no Docker; it needs commitlint in the plugin root. The apply needs Docker and the gh login. It needs a github.com origin: an origin on another host is refused, the dry run too, before the check and the title, with a message that names `app git merge`.
 
-Exit codes: 0, 1 (current branch is the main branch, detached `HEAD`, the minimum check is red, no commit the main branch lacks), 3 (title refused by commitlint, no developer login), 4 (no remote `origin`, git cannot list the commits, gh or Docker missing).
+Exit codes: 0, 1 (current branch is the main branch, detached `HEAD`, the minimum check is red, no commit the main branch lacks), 3 (title refused by commitlint, no developer login, origin not on github.com), 4 (no remote `origin`, git cannot list the commits, gh or Docker missing).
 
 ```bash
 bash ${BU_ROOT}/app git pr --dry-run
@@ -163,6 +163,37 @@ bash ${BU_ROOT}/app git pr --draft
 Expected output of the dry run: the header `pull request`, the branch, the title, and the body lines `- <subject>`. Expected output of the apply: a line `push` with the branch, and a line `pull request` with the URL.
 
 It never pushes or opens a pull request while the minimum check is red, never rewrites the title, and never uses the App token. The title is checked with the length reserve described in [daily-loop.md](daily-loop.md#title).
+
+### merge
+
+Merges the current branch into the main branch with `--no-ff`, pushes the main branch from the developer's machine and deletes the merged local branch. It is the end of the loop on an origin that is not on github.com, where no pull request exists. A github.com origin is refused and merges through `pr`.
+
+```text
+bash ${BU_ROOT}/app git merge (--dry-run | --apply) [--message <text>]
+```
+
+| Option | Meaning |
+|---|---|
+| `-n, --dry-run` | Print the branch, the subject of the merge commit and the commits that join the main branch. Change nothing but the remote-tracking ref of the main branch. |
+| `-a, --apply` | Merge with `--no-ff`, push the main branch with your credentials and delete the merged local branch. |
+| `-m, --message <text>` | Subject of the merge commit. Default `chore: merge <branch>`. |
+
+Reads `GIT_WORKFLOW_MAIN_BRANCH`. Needs Docker, the git identity (`user.name`, `user.email`) and your own credentials for `origin`. The command fetches the main branch of `origin` first, with the git of your machine, and refuses a local main branch that differs from it. It runs the minimum check of every component and lints the subject with `lint-commit`. The merge commit is made without the hooks of the repository, and so is the push.
+
+The subject carries the commits of the branch only once: the commits already count for the version and the changelog, so a subject with the type `feat`, `fix` or `perf`, or a breaking change, is refused. Any other type, such as `chore`, `docs` or `refactor`, is accepted.
+
+Exit codes: 0, 1 (current branch is the main branch, detached `HEAD`, dirty working tree, local main branch differs from `origin`, the minimum check is red, no commit the main branch lacks, conflicts, a push `origin` rejected), 2 (neither or both of `--dry-run` and `--apply`, a subject that releases or breaks), 3 (subject refused by commitlint, github.com origin, git identity not set), 4 (no remote `origin`, Docker missing).
+
+```bash
+bash ${BU_ROOT}/app git merge --dry-run
+bash ${BU_ROOT}/app git merge --apply --message 'chore(web): merge feat/add-login'
+```
+
+Expected output of the dry run: the header `merge <branch>`, the lines `into`, `remote`, `message` and `commits`, and the commit subjects as `- <subject>`. Expected output of the apply: the lines `merge`, `push` and `branch`.
+
+A conflict aborts the merge and leaves the main branch, the branch, the working tree and `origin` as they were. A push that `origin` rejects keeps the merge commit on the main branch and returns the checkout to the branch; the next apply finds the branch merged, pushes the main branch and makes no second merge commit, and the dry run names that state as `pending`.
+
+It never pushes the branch, never deletes a branch on `origin`, never forces a push and never uses a token.
 
 ### workflow-status
 

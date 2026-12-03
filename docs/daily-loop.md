@@ -2,7 +2,7 @@
 
 The daily loop takes one change from a clean `master` to a merged pull request. Each step is one `app git` command, and each command has a slash command in Claude Code. The same steps are listed in [The loop in Claude Code](#the-loop-in-claude-code).
 
-`start`, `commit` and `check` work on any origin, GitHub or not. `pr` and `branch-cleanup` need a github.com origin: `pr` opens a GitHub pull request, and `branch-cleanup` deletes remote branches only on github.com. A repository on another host (for example `git.edotz.de`) runs the loop with `start`, `commit` and `check` and merges the branch itself.
+`start`, `commit` and `check` work on any origin, GitHub or not. `pr` and `branch-cleanup` need a github.com origin: `pr` opens a GitHub pull request, and `branch-cleanup` deletes remote branches only on github.com. A repository on another host (for example `git.edotz.de`) runs the loop with `start`, `commit`, `check` and `merge`: `merge` takes the place of the pull request (see [Merge on an origin that is not on github.com](#merge-on-an-origin-that-is-not-on-githubcom)).
 
 The loop is strict about commit messages on purpose. A pull request is squash-merged, so its title becomes the only commit of the change on `master`. The release version is counted from the subjects of those commits. A wrong title is a wrong release note, and it can be a wrong version. Every step therefore checks the message before it leaves your machine.
 
@@ -22,6 +22,7 @@ The loop is strict about commit messages on purpose. A pull request is squash-me
 | 2. Commit | `bash ${BU_ROOT}/app git commit [<paths>]` | One commit of the named paths, or of the staged files without paths, with a checked message |
 | 3. Check | `bash ${BU_ROOT}/app git check [component]` | One line per component: `ok` or `failed` |
 | 4. Pull request | `bash ${BU_ROOT}/app git pr [--dry-run] [--draft]` | Branch pushed, pull request opened |
+| 4. Merge, origin not on github.com | `bash ${BU_ROOT}/app git merge (--dry-run \| --apply)` | `--no-ff` merge commit on the main branch, pushed; steps 4 to 6 in one |
 | 5. Merge | GitHub, "Squash and merge" | One commit on `master` |
 | 6. Cleanup | `bash ${BU_ROOT}/app git branch-cleanup` | Merged local and remote branches removed |
 | Any time | `bash ${BU_ROOT}/app git workflow-status` | JSON status of the branch and the components |
@@ -210,6 +211,22 @@ After the squash, `master` has one new commit. Its subject is the pull request t
 
 No `app git` command merges a pull request.
 
+## Merge on an origin that is not on github.com
+
+A repository whose origin is on another host, for example `git.edotz.de`, has no pull request: steps 4 to 6 become one command, `app git merge`. The command is refused on a github.com origin, and `pr` is refused on any other origin.
+
+1. Commit the branch and run `check`, as in steps 2 and 3.
+2. Read the merge: `bash ${BU_ROOT}/app git merge --dry-run`. The output names the branch, the subject of the merge commit and the commits that join the main branch, and the command fetches the main branch of `origin` first.
+3. Merge: `bash ${BU_ROOT}/app git merge --apply`. The subject is `chore: merge <branch>`; give another with `--message 'chore(web): merge feat/add-login'`.
+
+The apply merges the branch with `--no-ff`, so the commits of the branch stay in the history, pushes the main branch from your machine with your credentials, deletes the merged local branch and leaves the checkout on the main branch.
+
+- The subject has the type `chore`, `docs`, `refactor` or another type that neither releases nor breaks. The commits of the branch already count for the version and the changelog, and a `feat`, `fix` or `perf` subject would list them a second time.
+- Push the branch to `origin` yourself when you want it there. The command never pushes the branch and never deletes a branch on `origin`.
+- A push that `origin` rejects keeps the merge commit on the main branch and puts the checkout back on the branch. Fix the cause and run `merge --apply` again: it pushes the main branch and makes no second merge commit.
+- A conflict changes nothing. Merge the main branch into the branch, resolve the conflicts, commit and run the command again.
+- The main branch must equal `origin/<main>`. Update it with the command the refusal prints, then switch back to the branch.
+
 ## 6. After the merge
 
 1. Update the main branch with git: `git switch master` and `git pull --ff-only`. The next `start` refuses until the local main branch equals `origin/master`.
@@ -263,6 +280,8 @@ Each slash command runs the same `app git` command with the arguments you type, 
 /git:check
 /git:pr --dry-run
 /git:pr
+/git:merge --dry-run
+/git:merge --apply
 ```
 
 Rules for the slash commands:

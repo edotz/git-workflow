@@ -33,6 +33,8 @@
   with the developer's credentials, with no token and no GitHub Release.
 - Use `start`, `commit` and `check` on any origin; `pr`, `promote` and `branch-cleanup` need a
   github.com origin.
+- Merge a branch on an origin that is not on github.com with `bash ${BU_ROOT}/app git merge`; a
+  github.com origin merges through `pr`.
 - Promote a tag whose commit is `chore(<component>): release <tag>`.
 - Promote a tag that is newer than the release branch position.
 - Add `--confirm <owner/repo>` when the dry run says the release branch is not an ancestor.
