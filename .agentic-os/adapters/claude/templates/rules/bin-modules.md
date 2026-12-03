@@ -38,3 +38,8 @@ Shell command modules of the plugin: git (the daily loop start, commit, pr and c
 ## Token service start and stop
 - token-start and token-stop start and stop the token-service container from the plugin root. token-start refuses with exit 3 unless the remote origin of the project is on github.com, takes the App ID and the key file from the .env of the plugin root only (absolute key path), keeps a running container, and prints one line without any App value (PLAN-plugin-02 D17, D18).
 - The hook session-start/token-service calls token-start under timeout 20, discards its output and exits 0.
+
+## Origins that are not on github.com
+- `release` classifies `origin` once: a github.com origin and a repository with no origin keep the App path (token, push as the App, GitHub Release); any other origin pushes from the host with `remote_push`, with no token and no GitHub Release, and the README markers get the version line only.
+- `merge` replaces the pull request on such an origin: it merges the current branch with `--no-ff`, pushes the main branch from the host and deletes the merged local branch; the subject is conventional and never `feat`, `fix`, `perf` or breaking.
+- `pr` and `promote` refuse an origin that is not on github.com; `branch-cleanup` keeps its remote branches; `start`, `commit` and `check` read no remote.

@@ -1,8 +1,10 @@
 ## Now
 - m6-retire-old: plan done, PRs 21 to 24 merged; next the sdv.bewerber ^3.0 update, the typo3-cms 2.x and cli/nodejs-project questions, then the nodejs-project first release as a continuation plan
-- m3-release-core: PLAN-plugin-03 (B-4, release on non-GitHub remotes) reviewed; next author T1.1 and T1.4, then T1.2, then T1.3
+- m3-release-core: PLAN-plugin-03 (B-4) done: release on non-GitHub origins live, v2.1.0 released in protect.technikschutz; next reword its unpublished commit, then merge there
+- m4-daily-loop: B-5 done: app git merge and the pr host guard; next no flag means dry run (waits for go)
 
 ## Log
+- 2026-12-03 plugin (a24bcf21): authored and reviewed B-4 and B-5 (release on non-GitHub origins, app git merge, pr guard, remote_fetch, tests, manuals), released v2.1.0 in protect.technikschutz, pushed up 0a8011e
 - 2026-12-02 plugin (a24bcf21): wrote token-start, token-stop and the session-start hook with test and docs (PLAN-plugin-02 and B-3 done, service proven live), planned B-4 as PLAN-plugin-03 and reviewed it with five lenses (D1 to D11), pushed to cf8444e
 - 2026-11-15 plugin (a24bcf21): made /git:commit read the commit rules and write one short line with a capped lint retry (haiku stays), planned B-3 as PLAN-plugin-02 and reviewed it with five lenses in two rounds (D1 to D16)
 - 2026-11-13 plugin (a24bcf21): merged PRs 22 to 24 (scope templates, stage warning, worktree and changes fixes, one git-cliff run and a tag cache), kept host git in worktree.sh by design
@@ -16,5 +18,4 @@
 - 2026-11-09 plugin (a24bcf21): authored P4 in two rounds with parallel authors and one review each, registered the commands and the pre-push guard, amended the plan (D58 to D60), pushed up to 81f10f2
 - 2026-11-09 plugin (a24bcf21): closed the session with the handoff; branch pushed up to c3f182f; the authoring of group 1 is next
 - 2026-11-09 plugin (a24bcf21): aligned T4.1, T4.2, T4.5 (D51, D52, T4.15), split T4.13 (D53, T4.16, T4.17), reviewed the plan with five lenses and settled the findings (D54 to D57, T4.18, T4.19), rotated the leaked token and stored a gh login, ignored .envrc, committed and pushed up to the review round
-- 2026-11-09 plugin (a24bcf21): T4.14 done (branch settings GIT_WORKFLOW_ keys, workflow-setup reduced to validate), both findings accepted, project .env sets master and 0.x
 

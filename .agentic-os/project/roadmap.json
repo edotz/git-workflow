@@ -195,6 +195,14 @@
         "m3-release-core"
       ],
       "reason": "The milestone stays done; the revision keeps the history honest about work added after its gate"
+    },
+    {
+      "date": "2026-12-03",
+      "change": "B-5 adds the merge command for non-GitHub origins under m4-daily-loop after its gate was met",
+      "affects": [
+        "m4-daily-loop"
+      ],
+      "reason": "the milestone stays done; the revision keeps the history honest, as for B-3 and B-4"
     }
   ]
 }

@@ -27,3 +27,7 @@ Plugin-local bash libraries sourced by the git modules through PLUGIN_ROOT: gith
 - rules_json takes its branch patterns from the environment; an unset or blank GIT_WORKFLOW_RELEASE_BRANCH or GIT_WORKFLOW_LEGACY_BRANCHES is a config failure (exit 3), and the App id stays APP_ID_PLACEHOLDER until rules-sync sets it.
 - rules_load reads bin/config/rulesets.yaml; rules_names and rules_stages print the names of the rulesets and of the stages; rules_live_matches returns 0 when a live ruleset holds everything the wanted one names, because GitHub adds server default parameters to the rules it returns.
 - token.sh sets GH_TOKEN without exporting it and writes it to no file, log line or argument.
+
+## Remote and check helpers
+- `remote.sh` reads and moves refs of a remote without a token or the tool image: `remote_exists`, `remote_on_github` (the http, https, ssh, git and scp forms, any letter case, an optional `www.`), `remote_slug`, `remote_identity`, and `remote_push` and `remote_fetch`, which run the host git so the credentials of the developer apply; the push runs with the repository hooks off.
+- `check_minimum_all` in `check.sh` runs `check_minimum` for every loaded component and returns 1 when any is red.
