@@ -1,9 +1,10 @@
 #!/bin/bash
 # Remote Utility Library
 # Requires: core.sh, git.sh, git
-# Provides: remote_slug, remote_on_github, remote_identity: the repository slug of a remote, whether it lives on
-#           github.com, and the developer identity, all read from the local git configuration only; no token and
-#           no tool image.
+# Provides: remote_slug, remote_exists, remote_on_github, remote_identity: the repository slug of a remote, whether it
+#           exists, whether it lives on github.com, and the developer identity, all read from the local git
+#           configuration only; no token and no tool image.
+#           remote_push: push refspecs with the git of the host and the credentials of the developer.
 
 # Guard against multiple sourcing
 if [[ -n "${BU_STATE_REMOTE:-}" ]]; then return 0; fi
@@ -53,8 +54,20 @@ remote_slug() {
   return 0
 }
 
-# Tell whether a remote lives on github.com. The https, ssh:// and scp forms are read; any other host, GitHub
-# Enterprise included, is not github.com.
+# Tell whether a remote exists.
+# Args:
+#   $1 - remote name, optional (default origin)
+# Returns: 0 when the repository has the remote, 1 otherwise
+# Example: if remote_exists; then ...
+remote_exists() {
+  if git remote get-url "${1:-origin}" >/dev/null 2>&1; then
+    return 0
+  fi
+  return 1
+}
+
+# Tell whether a remote lives on github.com. The https, http, ssh://, git:// and scp forms are read, the host in any
+# letter case and with a leading www.; any other host, GitHub Enterprise and an SSH alias included, is not github.com.
 # Args:
 #   $1 - remote name, optional (default origin)
 # Returns: 0 when the URL of the remote is on github.com, 1 otherwise or when the remote does not exist
@@ -62,7 +75,7 @@ remote_slug() {
 remote_on_github() {
   local remote="${1:-origin}" url
   url="$(git remote get-url "$remote" 2>/dev/null)" || return 1
-  [[ "$url" =~ ^(https://([^@/]+@)?|ssh://([^@/]+@)?|[^@/:]+@)github\.com[:/] ]]
+  [[ "${url,,}" =~ ^((https?|ssh|git)://([^@/]+@)?|[^@/:]+@)(www\.)?github\.com[:/] ]]
 }
 
 # Print the identity of the developer: the value of git config user.name or user.email.
@@ -82,6 +95,24 @@ remote_identity() {
   fi
   echo "$value" # out:return
   return 0
+}
+
+# Push refspecs to a remote with the git of the host, so the credentials and the SSH keys of the developer apply.
+# The hooks of the repository are off: the release gate has run, and a hook that fails after the release commit and
+# the tag exist would only strand them. The function prints nothing; git writes its own messages to stderr.
+# Args:
+#   $1 - remote name
+#   $2... - refspecs
+# Returns: the status of git
+# Exits: 2 without a remote name or without a refspec
+# Example: remote_push origin "HEAD:refs/heads/master" "refs/tags/v1.0.0"
+remote_push() {
+  local remote="${1:-}"
+  if [[ -z "$remote" || "$#" -lt 2 ]]; then
+    die_with "$BU_EXIT_USAGE" "remote_push: a remote name and at least one refspec are required"
+  fi
+  shift
+  git -c core.hooksPath=/dev/null push "$remote" "$@"
 }
 
 return 0

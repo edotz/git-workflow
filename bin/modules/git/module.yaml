@@ -70,7 +70,7 @@ commands:
         description: "Push the commit of the tag to the release branch as the App"
   - name: "release"
     requires: [git, docker]
-    description: "Release the components that changed since their latest tag: release commit, tag and GitHub Release as the App."
+    description: "Release the components that changed since their latest tag: release commit, tag and GitHub Release as the App; an origin that is not on github.com gets the commit and the tag pushed from this machine, with no token and no GitHub Release."
     when: "Master holds changes of a component that are ready to be released"
     examples:
       - "bash $BU_ROOT/app git release --dry-run"
@@ -79,9 +79,9 @@ commands:
       - name: "--dry-run"
         description: "Print per component the next version, the tag, the files and the notes and change nothing"
       - name: "--apply"
-        description: "Make the release commit, the tag, the push and the GitHub Release"
+        description: "Make the release commit, the tag, the push and the GitHub Release; on an origin that is not on github.com the push runs on this machine and no GitHub Release is made"
       - name: "--draft"
-        description: "Leave the GitHub Release unpublished"
+        description: "Leave the GitHub Release unpublished; no effect in a repository of several components or on an origin that is not on github.com"
       - name: "--pre"
         description: "Make a pre-release of this channel: lower case letters, for example alpha, beta or rc"
   - name: "rules-sync"

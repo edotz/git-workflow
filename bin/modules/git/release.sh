@@ -2,6 +2,8 @@
 # Git Release - release the components that changed since their latest tag: a dry run or the apply
 # Usage: app git release (--dry-run | --apply) [--draft] [--pre <channel>]
 # Settings: GIT_WORKFLOW_MAIN_BRANCH (default: master), TOKEN_SERVICE_URL, TOKEN_SERVICE_PORT
+# Origin: a github.com origin pushes as the App and creates the GitHub Release; an origin on another host pushes
+#         from the host with the credentials of the developer and makes no GitHub Release (PLAN-plugin-03 D1, D2)
 # Decisions: D15, D28, D33, D40 of the concept; D28, D29 of the plan (no LLM step, the README markers)
 set -euo pipefail
 
@@ -11,6 +13,7 @@ source "${BU_LIB}/git.sh"
 source "${BU_LIB}/files.sh"
 source "${PLUGIN_LIB}/tool.sh"
 source "${PLUGIN_LIB}/component.sh"
+source "${PLUGIN_LIB}/remote.sh"
 source "${PLUGIN_LIB}/token.sh"
 source "${PLUGIN_LIB}/version.sh"
 source "${PLUGIN_LIB}/check.sh"
@@ -21,8 +24,8 @@ cli_set_spec \
   version     "${MODULE_VERSION:-1.0.0}"
 
 cli_add_flag   "dry-run" "n" "Print per component the next version, the tag, the files and the notes; change nothing"
-cli_add_flag   "apply"   "a" "Make the release commit, the tag, the push and, in a repository of one component, the GitHub Release as the App"
-cli_add_flag   "draft"   "d" "Leave the GitHub Release unpublished for a person to publish (no effect in a repository of several components)"
+cli_add_flag   "apply"   "a" "Make the release commit, the tag, the push and, in a repository of one component on github.com, the GitHub Release as the App; on another host the push runs on this machine"
+cli_add_flag   "draft"   "d" "Leave the GitHub Release unpublished for a person to publish (no effect in a repository of several components or on an origin that is not on github.com)"
 cli_add_option "pre"     "p" "Make a pre-release of this channel (lower case letters, for example rc)" ""
 
 readonly RELEASE_README_START='<!-- release:start -->'
@@ -48,6 +51,8 @@ _RELEASE_URL=""
 # yes when components.yaml declares several components: such a repository makes no GitHub Release, its children
 # are what Composer and npm read, and the tag is enough.
 _RELEASE_SEVERAL="no"
+# yes when the remote origin exists and is not on github.com: no token, no GitHub Release, the push runs on the host.
+_RELEASE_NON_GITHUB="no"
 _RELEASE_ID=()
 # No repository hooks: the shims of a clone call agentic-os, which the tool image lacks, and the checks ran on the host.
 _RELEASE_AUTH=(-c "core.hooksPath=/dev/null" -c "credential.helper=" -c "credential.helper=!gh auth git-credential")
@@ -95,15 +100,7 @@ _release_notes() {
 
 # Set _RELEASE_SLUG (owner/name) and _RELEASE_URL (https) from the remote origin.
 _release_remote() {
-  local url
-  url="$(tool_run git remote get-url origin </dev/null)" || die "release: the repository has no remote origin"
-  url="${url%.git}"
-  case "$url" in
-    git@github.com:*) _RELEASE_SLUG="${url#git@github.com:}" ;;
-    ssh://git@github.com/*) _RELEASE_SLUG="${url#ssh://git@github.com/}" ;;
-    https://github.com/*) _RELEASE_SLUG="${url#https://github.com/}" ;;
-    *) die "release: the remote origin ${url} is not a github.com repository" ;;
-  esac
+  _RELEASE_SLUG="$(remote_slug origin)" || return $?
   _RELEASE_URL="https://github.com/${_RELEASE_SLUG}.git"
   return 0
 }
@@ -145,7 +142,10 @@ _release_readme() {
     if [[ "$line" == "$RELEASE_README_START" ]]; then
       seen=1
       inside=1
-      out+="Version ${version}"$'\n'"[Release ${tag}](https://github.com/${_RELEASE_SLUG}/releases/tag/${tag})"$'\n'
+      out+="Version ${version}"$'\n'
+      if [[ "$_RELEASE_NON_GITHUB" == "no" ]]; then
+        out+="[Release ${tag}](https://github.com/${_RELEASE_SLUG}/releases/tag/${tag})"$'\n'
+      fi
     fi
   done <<< "${content%$'\n'}"
   if [[ "$seen" -eq 0 || "$inside" -eq 1 ]]; then
@@ -220,6 +220,10 @@ _release_check() {
 # Print what the release would do, change nothing.
 _release_show() {
   local i name prefix version tag files
+  if [[ "$_RELEASE_NON_GITHUB" == "yes" ]]; then
+    print_header "release origin"
+    print_item info "remote" "origin is not on github.com: no token, no GitHub Release, the push runs on this machine with your credentials"
+  fi
   for i in "${!RELEASE_NAMES[@]}"; do
     name="${RELEASE_NAMES[$i]}"
     prefix="${RELEASE_PREFIXES[$i]}"
@@ -237,7 +241,7 @@ _release_show() {
   done
   for i in "${!PENDING_NAMES[@]}"; do
     print_header "release ${PENDING_NAMES[$i]}"
-    if [[ "$_RELEASE_SEVERAL" == "yes" ]]; then
+    if [[ "$_RELEASE_SEVERAL" == "yes" || "$_RELEASE_NON_GITHUB" == "yes" ]]; then
       print_item info "pending" "${PENDING_TAGS[$i]} is HEAD: apply makes sure the tag is pushed"
     else
       print_item info "pending" "${PENDING_TAGS[$i]} is HEAD: apply makes sure the tag is pushed and the GitHub Release exists"
@@ -313,10 +317,18 @@ _release_commit() {
   return 0
 }
 
-# Push the main branch and one tag.
+# Push the main branch and one tag: as the App from the tool image to github.com, from the host with the credentials
+# of the developer to any other origin. A failed host push leaves the release commit and the tag local; the next
+# apply finds the tag on HEAD and pushes again.
 # Args: $1 - main branch  $2 - tag
 _release_push() {
-  tool_run git "${_RELEASE_AUTH[@]}" push "$_RELEASE_URL" "HEAD:refs/heads/${1}" "refs/tags/${2}" </dev/null
+  if [[ "$_RELEASE_NON_GITHUB" == "yes" ]]; then
+    if ! remote_push origin "HEAD:refs/heads/${1}" "refs/tags/${2}"; then
+      die "release: the push to origin failed: the release commit and the tag ${2} stay local: fix the cause git printed above, then run apply again"
+    fi
+  else
+    tool_run git "${_RELEASE_AUTH[@]}" push "$_RELEASE_URL" "HEAD:refs/heads/${1}" "refs/tags/${2}" </dev/null
+  fi
   print_item ok "push" "${1} and ${2}"
   return 0
 }
@@ -326,6 +338,10 @@ _release_push() {
 # Args: $1 name  $2 prefix  $3 tag  $4 mode (latest)  $5 draft (yes or no)
 _release_publish() {
   local name="$1" prefix="$2" tag="$3" mode="$4" draft="$5" version
+  if [[ "$_RELEASE_NON_GITHUB" == "yes" ]]; then
+    print_item info "GitHub Release" "${tag} skipped: the remote origin is not on github.com"
+    return 0
+  fi
   if [[ "$_RELEASE_SEVERAL" == "yes" ]]; then
     print_item info "GitHub Release" "${tag} skipped: a repository of several components makes none"
     return 0
@@ -362,9 +378,13 @@ _release_apply() {
     die "release: the working tree has uncommitted changes, nothing was changed"
   fi
 
-  _release_remote
+  if [[ "$_RELEASE_NON_GITHUB" == "no" ]]; then
+    _release_remote
+  fi
   _release_identity
-  token_fetch "$_RELEASE_SLUG" contents
+  if [[ "$_RELEASE_NON_GITHUB" == "no" ]]; then
+    token_fetch "$_RELEASE_SLUG" contents
+  fi
 
   for i in "${!RELEASE_NAMES[@]}"; do
     _release_commit "$i"
@@ -375,7 +395,9 @@ _release_apply() {
     _release_push "$main_branch" "${PENDING_TAGS[$i]}"
     _release_publish "${PENDING_NAMES[$i]}" "${PENDING_PREFIXES[$i]}" "${PENDING_TAGS[$i]}" latest "$draft"
   done
-  token_drop
+  if [[ "$_RELEASE_NON_GITHUB" == "no" ]]; then
+    token_drop
+  fi
   return 0
 }
 
@@ -398,6 +420,9 @@ main() {
 
   git_ensure_repo
   cd "$PROJECT_ROOT"
+  if remote_exists && ! remote_on_github; then
+    _RELEASE_NON_GITHUB="yes"
+  fi
   tool_image_ensure
   component_load "${PROJECT_ROOT}/components.yaml"
   local declared
