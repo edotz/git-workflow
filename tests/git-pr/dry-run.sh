@@ -109,6 +109,26 @@ else
   printf '%s\n' "$OUT"
 fi
 
+# An origin that is not on github.com is refused, a dry run too: a pull request needs github.com
+git -C "$REPO" remote set-url origin "git@git.example.test:team/widget.git"
+before="$(snapshot)"
+run_pr --dry-run
+expect_rc 3 "origin not on github.com refused"
+expect_out "the remote origin is not on github.com" "the origin refusal names the cause"
+expect_out "app git merge" "the origin refusal names app git merge"
+if [[ "$(snapshot)" == "$before" && "$OUT" != *"title"* ]]; then
+  pass "the origin refusal comes before the title and changes nothing"
+else
+  fail "the origin refusal printed a title or changed the repository"
+  printf '%s\n' "$OUT"
+fi
+
+# A github.com origin passes the guard
+git -C "$REPO" remote set-url origin "https://www.GitHub.com/acme/widget.git"
+run_pr --dry-run
+expect_rc 0 "a github.com origin in another spelling passes the guard"
+git -C "$REPO" remote set-url origin "https://github.com/example/demo.git"
+
 # Red check refused
 write_components '"false"'
 run_pr --dry-run

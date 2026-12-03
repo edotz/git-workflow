@@ -214,6 +214,38 @@ ok=no
 if [[ "$rc" -eq 2 && "$out" == *"a remote name"* ]]; then ok=yes; fi
 case_result "remote_push without a remote is a usage error" "$ok"
 
+# remote_fetch updates only the refs its refspecs name and prints nothing on stdout.
+git -C "$pushrepo" -c core.hooksPath=/dev/null commit -q --allow-empty -m "chore: second"
+git -C "$pushrepo" -c core.hooksPath=/dev/null push -q origin "HEAD:refs/heads/master"
+git -C "$pushrepo" -c core.hooksPath=/dev/null push -q origin "HEAD:refs/heads/side"
+git -C "$pushrepo" update-ref -d refs/remotes/origin/master
+git -C "$pushrepo" update-ref -d refs/remotes/origin/side
+rc=0
+out="$(run_push remote_fetch origin "+refs/heads/master:refs/remotes/origin/master" 2>/dev/null)" || rc=$?
+ok=no
+if [[ "$rc" -eq 0 && -z "$out" \
+  && "$(git -C "$pushrepo" rev-parse refs/remotes/origin/master)" == "$(git -C "$pushbare" rev-parse master)" ]] \
+  && ! git -C "$pushrepo" rev-parse --verify --quiet refs/remotes/origin/side >/dev/null; then ok=yes; fi
+case_result "remote_fetch updates the ref its refspec names only and prints nothing on stdout" "$ok"
+
+rc=0
+out="$(run_push remote_fetch origin "+refs/heads/missing:refs/remotes/origin/missing" 2>/dev/null)" || rc=$?
+ok=no
+if [[ "$rc" -ne 0 && "$rc" -ne 2 && -z "$out" ]]; then ok=yes; fi
+case_result "remote_fetch returns the status of git when the ref is missing" "$ok"
+
+rc=0
+out="$(run_push remote_fetch origin 2>&1)" || rc=$?
+ok=no
+if [[ "$rc" -eq 2 && "$out" == *"at least one refspec"* ]]; then ok=yes; fi
+case_result "remote_fetch without a refspec is a usage error" "$ok"
+
+rc=0
+out="$(run_push remote_fetch 2>&1)" || rc=$?
+ok=no
+if [[ "$rc" -eq 2 && "$out" == *"a remote name"* ]]; then ok=yes; fi
+case_result "remote_fetch without a remote is a usage error" "$ok"
+
 if [[ "$failed" -ne 0 ]]; then
   exit 1
 fi
