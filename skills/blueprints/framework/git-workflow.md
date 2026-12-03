@@ -27,8 +27,12 @@
 - Release a component when a `feat`, `fix`, `perf` or breaking commit follows its latest tag.
 - Read a baseline tag on `HEAD` as an earlier release; the next release needs a new commit of
   one of those types.
-- Ask the developer before the apply for a pending tag: it pushes the tag and creates the GitHub
-  Release.
+- Ask the developer before the apply for a pending tag: it pushes the tag and, on a github.com
+  origin, creates the GitHub Release; on an origin that is not on github.com it pushes the tag only.
+- Read the origin before a release: an origin that is not on github.com is pushed from the host
+  with the developer's credentials, with no token and no GitHub Release.
+- Use `start`, `commit` and `check` on any origin; `pr`, `promote` and `branch-cleanup` need a
+  github.com origin.
 - Promote a tag whose commit is `chore(<component>): release <tag>`.
 - Promote a tag that is newer than the release branch position.
 - Add `--confirm <owner/repo>` when the dry run says the release branch is not an ancestor.

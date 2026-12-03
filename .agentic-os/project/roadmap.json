@@ -187,6 +187,14 @@
         "m3-release-core"
       ],
       "reason": "The pilot of T3.8 in the sandbox met the gate on 2026-11-04: release commit, tag and the GitHub Release by the App, a repeated apply that creates nothing, and promote moving the release branch to the tag (release v0.1.0 and v0.2.0); all 11 tasks of P3 are done"
+    },
+    {
+      "date": "2026-12-02",
+      "change": "B-3 and B-4 add work under m3-release-core after its gate was met: the release core gains a session-started token service and a non-GitHub release path",
+      "affects": [
+        "m3-release-core"
+      ],
+      "reason": "The milestone stays done; the revision keeps the history honest about work added after its gate"
     }
   ]
 }

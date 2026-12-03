@@ -34,3 +34,7 @@ Shell command modules of the plugin: git (the daily loop start, commit, pr and c
 - A change is done when shellcheck is clean (developer's answer).
 - branch-cleanup counts a branch as merged when git cherry finds no unapplied commit, also as one squashed commit on the merge base, or when a merged pull request has it as head (gh through tool_run).
 - branch-cleanup never deletes the main and release branches, main, master, develop, development, staging and production (developer's answer, branch-cleanup.sh:is_protected).
+
+## Token service start and stop
+- token-start and token-stop start and stop the token-service container from the plugin root. token-start refuses with exit 3 unless the remote origin of the project is on github.com, takes the App ID and the key file from the .env of the plugin root only (absolute key path), keeps a running container, and prints one line without any App value (PLAN-plugin-02 D17, D18).
+- The hook session-start/token-service calls token-start under timeout 20, discards its output and exits 0.

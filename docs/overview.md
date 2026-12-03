@@ -15,13 +15,13 @@ The plugin replaces that with one local, deterministic process:
 | release-please opened release pull requests | `app git release` makes one release commit and its tag on master, locally, after a dry run |
 | backport workflow opened backport pull requests | the release branch follows a release tag by fast forward (`app git promote`) |
 | merge-split-repo, sync-to-monorepo workflows | `app git split` pushes a component to its child repository |
-| post-release workflow | the GitHub Release is created by `app git release` in a repository of one component |
+| post-release workflow | the GitHub Release is created by `app git release` in a repository of one component on a github.com origin |
 | commit-lint, php-cs-fixer workflows | the commit lint runs locally in a commit-msg hook and in the single CI workflow |
 | personal token did every write | a GitHub App makes the releases, promotes, splits and ruleset changes, with short-lived tokens |
 
 The only GitHub workflow left in a consuming project is `status-checks.yml`. Everything else of the old approach is retired.
 
-The plugin ends at the GitHub Release. Publishing, deployment and provisioning belong to the consuming project. The plugin ships no LLM provider: when a commit has no `--message`, the message is drafted by the provider of the running session.
+The plugin ends at the release tag and, on a github.com origin, the GitHub Release. Publishing, deployment and provisioning belong to the consuming project. The plugin ships no LLM provider: when a commit has no `--message`, the message is drafted by the provider of the running session.
 
 ## Mental model in one page
 
@@ -37,7 +37,7 @@ The plugin ends at the GitHub Release. Publishing, deployment and provisioning b
 | GitHub App `git-workflow-app` | Holds the write rights of release, promote, split and rules-sync | GitHub |
 | GitHub | Pull requests, rulesets, the status check, Releases | GitHub |
 
-The developer's own `gh` credential does the daily work (push, pull request). Only the four commands that write release state use the App, through the token service. The App cannot publish npm packages.
+The developer's own `gh` credential does the daily work (push, pull request). Only the four commands that write release state use the App, through the token service. On an origin that is not on github.com, `release` uses no App and no token: it pushes with the developer's own credentials. The App cannot publish npm packages.
 
 ### Branch model
 
@@ -109,7 +109,7 @@ The release branch and the legacy branches have their own rulesets in both stage
 | Pull request title lint | Yes: `app git pr` lints the title before it pushes | Yes: the title of the pull request |
 | Declared checks of `components.yaml` | Yes: `app git check`, the pre-push shim, `app git pr`, `app git release` | Yes: `status-checks.yml` runs them on each pull request |
 | Opening the pull request | Yes: `app git pr`, as the developer | No |
-| Release commit, tag, push, GitHub Release (one component only) | Yes: `app git release --apply`, as the App | No |
+| Release commit, tag, push, GitHub Release (one component, github.com origin only) | Yes: `app git release --apply`, as the App; on an origin that is not on github.com the push uses your own credentials and no GitHub Release is made | No |
 | Promote, split, rulesets | Yes: `app git promote`, `split`, `rules-sync`, as the App | No |
 | Squash merge | No: on GitHub, by the developer | No |
 

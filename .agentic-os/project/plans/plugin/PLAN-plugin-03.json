@@ -6,7 +6,7 @@
   "items": [
     "B-4"
   ],
-  "status": "active",
+  "status": "done",
   "mode": "subagents",
   "follows": "PLAN-plugin-02",
   "abstract": {
@@ -140,7 +140,11 @@
               "signature": "ok item 'push' with the value '<main branch> and <tag>'"
             }
           ],
-          "status": "pending"
+          "status": "done",
+          "last_verify": {
+            "at": "2026-12-03T10:31:43Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.2",
@@ -233,7 +237,11 @@
               "signature": "ok item 'push' with the value '<main branch> and <tag>'"
             }
           ],
-          "status": "pending"
+          "status": "done",
+          "last_verify": {
+            "at": "2026-12-03T10:31:45Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.4",
@@ -285,7 +293,11 @@
             "PLAN-plugin-03:D7",
             "PLAN-plugin-03:D10"
           ],
-          "status": "pending"
+          "status": "done",
+          "last_verify": {
+            "at": "2026-12-03T10:31:44Z",
+            "exit": 0
+          }
         },
         {
           "id": "T1.3",
@@ -373,7 +385,11 @@
             "PLAN-plugin-03:D6",
             "PLAN-plugin-03:D9"
           ],
-          "status": "pending"
+          "status": "done",
+          "last_verify": {
+            "at": "2026-12-03T10:31:46Z",
+            "exit": 0
+          }
         }
       ],
       "gate": {

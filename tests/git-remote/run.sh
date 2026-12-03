@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Purpose: Check bin/lib/remote.sh on a throwaway repository: the three URL forms, the missing remote and both identity values.
+# Purpose: Check bin/lib/remote.sh on a throwaway repository: the URL forms and github.com classification, remote_exists, remote_push, the missing remote and both identity values.
 # Usage: bash tests/git-remote/run.sh
 # Arguments: none; BU_ROOT must be set (the framework shell sets it)
 # Output: one line per case, ok or FAIL
@@ -67,6 +67,11 @@ check_github "remote_on_github reads the https form of github.com" "https://gith
 check_github "remote_on_github reads the https form with a user" "https://x-access-token@github.com/acme/widget.git" 0
 check_github "remote_on_github reads the scp form" "git@github.com:acme/widget.git" 0
 check_github "remote_on_github reads the ssh:// form" "ssh://git@github.com/acme/widget.git" 0
+check_github "remote_on_github reads the http form" "http://github.com/acme/widget.git" 0
+check_github "remote_on_github reads the git:// form" "git://github.com/acme/widget.git" 0
+check_github "remote_on_github reads a leading www." "https://www.github.com/acme/widget" 0
+check_github "remote_on_github reads the host in any letter case" "git@GitHub.com:acme/widget.git" 0
+check_github "remote_on_github refuses an SSH alias of a host" "git@gh-work:acme/widget.git" 1
 check_github "remote_on_github refuses another host" "https://gitlab.com/acme/widget.git" 1
 check_github "remote_on_github refuses a host that only ends in github.com" "https://evilgithub.com/acme/widget.git" 1
 check_github "remote_on_github refuses a host that starts with github.com" "https://github.com.example.org/acme/widget.git" 1
@@ -134,6 +139,80 @@ out="$(run_remote remote_identity phone)" || rc=$?
 ok=no
 if [[ "$rc" -eq 2 ]]; then ok=yes; fi
 case_result "another identity key is a usage error" "$ok"
+
+git -C "$repo" remote remove origin
+git -C "$repo" remote add origin "https://git.example.test/team/widget.git"
+rc=0
+run_remote remote_exists >/dev/null || rc=$?
+ok=no
+if [[ "$rc" -eq 0 ]]; then ok=yes; fi
+case_result "remote_exists is true for origin on a host that is not github.com" "$ok"
+
+rc=0
+run_remote remote_exists upstream >/dev/null || rc=$?
+ok=no
+if [[ "$rc" -eq 1 ]]; then ok=yes; fi
+case_result "remote_exists is false for a remote the repository does not have" "$ok"
+
+git -C "$repo" remote remove origin
+rc=0
+run_remote remote_exists >/dev/null || rc=$?
+ok=no
+if [[ "$rc" -eq 1 ]]; then ok=yes; fi
+case_result "remote_exists is false when the repository has no origin" "$ok"
+
+# remote_push runs the git of the host; a pre-push hook that leaves a marker and fails must not run.
+pushrepo="${work}/p"
+pushbare="${work}/p.git"
+marker="${work}/pre-push-ran"
+git init -q --bare -b master "$pushbare"
+git init -q -b master "$pushrepo"
+mkdir "${pushrepo}/.agentic-os"
+git -C "$pushrepo" config user.name t
+git -C "$pushrepo" config user.email t@example.com
+git -C "$pushrepo" -c core.hooksPath=/dev/null commit -q --allow-empty -m "chore: init"
+git -C "$pushrepo" tag v1.0.0
+git -C "$pushrepo" remote add origin "$pushbare"
+printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$marker" > "${pushrepo}/.git/hooks/pre-push"
+chmod +x "${pushrepo}/.git/hooks/pre-push"
+
+run_push() {
+  (
+    cd "$pushrepo"
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+    bash -c 'set -euo pipefail; source "${BU_ROOT}/lib/core.sh"; source "${PLUGIN_ROOT}/bin/lib/remote.sh"; "$@"' _ "$@"
+  )
+}
+
+rc=0
+out="$(run_push remote_push origin "HEAD:refs/heads/master" "refs/tags/v1.0.0" 2>/dev/null)" || rc=$?
+ok=no
+if [[ "$rc" -eq 0 && -z "$out" \
+  && "$(git -C "$pushbare" rev-parse refs/heads/master)" == "$(git -C "$pushrepo" rev-parse HEAD)" \
+  && "$(git -C "$pushbare" rev-parse refs/tags/v1.0.0)" == "$(git -C "$pushrepo" rev-parse HEAD)" ]]; then ok=yes; fi
+case_result "remote_push pushes the branch and the tag in one call and prints nothing on stdout" "$ok"
+
+ok=no
+if [[ ! -e "$marker" ]]; then ok=yes; fi
+case_result "remote_push runs no hook of the repository" "$ok"
+
+rc=0
+out="$(run_push remote_push origin "refs/tags/missing" 2>/dev/null)" || rc=$?
+ok=no
+if [[ "$rc" -eq 1 && -z "$out" ]]; then ok=yes; fi
+case_result "remote_push returns the status of git when the push fails" "$ok"
+
+rc=0
+out="$(run_push remote_push origin 2>&1)" || rc=$?
+ok=no
+if [[ "$rc" -eq 2 && "$out" == *"at least one refspec"* ]]; then ok=yes; fi
+case_result "remote_push without a refspec is a usage error" "$ok"
+
+rc=0
+out="$(run_push remote_push 2>&1)" || rc=$?
+ok=no
+if [[ "$rc" -eq 2 && "$out" == *"a remote name"* ]]; then ok=yes; fi
+case_result "remote_push without a remote is a usage error" "$ok"
 
 if [[ "$failed" -ne 0 ]]; then
   exit 1
