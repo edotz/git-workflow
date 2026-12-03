@@ -28,6 +28,13 @@
       "goal": "app git release works on a remote that is not github.com (first target: git@git.edotz.de:protect-technikschutz.git, one component, version file package.json). On a non-github.com remote it skips the token service and the GitHub Release, still writes the version file and CHANGELOG.md, makes the release commit and the tag, and pushes commit and tag from the host with the developer's own credentials (the tool image has no SSH keys).",
       "milestone": "m3-release-core",
       "state": "ready"
+    },
+    {
+      "id": "B-5",
+      "title": "Merge a change branch with --no-ff on a non-GitHub origin",
+      "goal": "A command app git merge with a skill /git:merge finishes the daily loop on an origin that is not on github.com (gitolite, master not protected): after check it merges the branch into master with --no-ff and a conventional merge subject that commit lint accepts and that does not duplicate the branch commits in the changelog, pushes master from the host with remote_push and no force, and removes the merged branch; pushing the branch itself stays the developer's task.",
+      "milestone": "m4-daily-loop",
+      "state": "idea"
     }
   ]
 }

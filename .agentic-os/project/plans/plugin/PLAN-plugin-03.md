@@ -38,17 +38,17 @@ The push runs with the host git and its credentials and without the hooks of the
 bash tests/git-release/non-github.sh and bash tests/git-loop/non-github.sh print ok for every case, tests/git-remote/run.sh, tests/git-release/dry-run.sh and tests/git-release/multi.sh still pass, and the first real release in protect-technikschutz pushes the release commit and the tag with no token-service message.
 
 **Track:** deliberative  **Items:** B-4
-**Status:** active  **Mode:** subagents
+**Status:** done  **Mode:** subagents
 **Follows:** PLAN-plugin-02
 
 ## P1 Release and daily loop on a non-GitHub origin (detailed)
 
 | Title | Task | Owner | Depends | Status |
 |---|---|---|---|---|
-| Give release.sh the non-GitHub path and remote.sh a host push function | T1.1 | bash-author | - | pending |
-| Write the tests of the host push and of the non-GitHub apply against a bare repository | T1.2 | bash-author | T1.1 | pending |
-| Write the test that runs start, commit and check in a repository with a non-GitHub origin | T1.4 | bash-author | - | pending |
-| Describe the non-GitHub release and the GitHub-only commands in the manuals | T1.3 | inline | T1.1, T1.2, T1.4 | pending |
+| Give release.sh the non-GitHub path and remote.sh a host push function | T1.1 | bash-author | - | done |
+| Write the tests of the host push and of the non-GitHub apply against a bare repository | T1.2 | bash-author | T1.1 | done |
+| Write the test that runs start, commit and check in a repository with a non-GitHub origin | T1.4 | bash-author | - | done |
+| Describe the non-GitHub release and the GitHub-only commands in the manuals | T1.3 | inline | T1.1, T1.2, T1.4 | done |
 
 **Give release.sh the non-GitHub path and remote.sh a host push function** (T1.1)
 - Why: Today _release_remote dies for any origin that is not github.com and apply needs the token service, so a repository on git.edotz.de cannot be released with the plugin.
