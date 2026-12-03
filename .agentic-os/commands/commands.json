@@ -118,7 +118,7 @@
     {
       "name": "pr",
       "enabled": true,
-      "description": "Use when a feature branch is committed and ready for review as a pull request.",
+      "description": "Use when a feature branch is committed and ready for review as a pull request on a github.com origin.",
       "origin": "plugin:edotz.git-workflow"
     },
     {
@@ -143,6 +143,12 @@
       "name": "stage",
       "enabled": true,
       "description": "Use when the project moves between development and production, or the live master ruleset may differ from the stage expected.",
+      "origin": "plugin:edotz.git-workflow"
+    },
+    {
+      "name": "merge",
+      "enabled": true,
+      "description": "Use when a branch is committed and has to join the main branch in a repository whose origin is not on github.com.",
       "origin": "plugin:edotz.git-workflow"
     }
   ],

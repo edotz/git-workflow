@@ -4,7 +4,8 @@
 # Provides: remote_slug, remote_exists, remote_on_github, remote_identity: the repository slug of a remote, whether it
 #           exists, whether it lives on github.com, and the developer identity, all read from the local git
 #           configuration only; no token and no tool image.
-#           remote_push: push refspecs with the git of the host and the credentials of the developer.
+#           remote_push, remote_fetch: push and fetch refspecs with the git of the host and the credentials of the
+#           developer.
 
 # Guard against multiple sourcing
 if [[ -n "${BU_STATE_REMOTE:-}" ]]; then return 0; fi
@@ -113,6 +114,23 @@ remote_push() {
   fi
   shift
   git -c core.hooksPath=/dev/null push "$remote" "$@"
+}
+
+# Fetch refspecs from a remote with the git of the host, so the credentials and the SSH keys of the developer apply.
+# The function prints nothing; git writes its own messages to stderr. Only the refs named by the refspecs change.
+# Args:
+#   $1 - remote name
+#   $2... - refspecs, at least one (for example "+refs/heads/master:refs/remotes/origin/master")
+# Returns: the status of git
+# Exits: 2 without a remote name or without a refspec
+# Example: remote_fetch origin "+refs/heads/master:refs/remotes/origin/master"
+remote_fetch() {
+  local remote="${1:-}"
+  if [[ -z "$remote" || "$#" -lt 2 ]]; then
+    die_with "$BU_EXIT_USAGE" "remote_fetch: a remote name and at least one refspec are required"
+  fi
+  shift
+  git fetch --quiet --no-tags "$remote" "$@"
 }
 
 return 0

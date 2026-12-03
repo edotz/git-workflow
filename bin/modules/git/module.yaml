@@ -38,10 +38,24 @@ commands:
         description: "Skip the confirmation; only with --message"
   - name: "lint-commit"
     description: "Validate a commit message file against the conventional commit config of the plugin."
+  - name: "merge"
+    requires: [git, docker]
+    description: "Merge the current branch into the main branch with --no-ff on an origin that is not on github.com, push the main branch from this machine and delete the merged local branch, after the minimum check of every component."
+    when: "A branch is committed and ready to join the main branch in a repository whose origin is not on github.com, where no pull request exists"
+    examples:
+      - "bash $BU_ROOT/app git merge --dry-run"
+      - "bash $BU_ROOT/app git merge --apply --message 'chore(web): merge feat/add-login'"
+    arguments:
+      - name: "--dry-run"
+        description: "Print the branch, the subject of the merge commit and the commits that join the main branch; change nothing"
+      - name: "--apply"
+        description: "Merge with --no-ff, push the main branch with your credentials and delete the merged local branch"
+      - name: "--message"
+        description: "Subject of the merge commit, default chore: merge <branch>; the types feat, fix and perf and a breaking change are refused"
   - name: "pr"
     requires: [git, docker, gh]
-    description: "Push the current branch and open the pull request as the developer, after the minimum check of every component."
-    when: "A feature branch is committed and ready for review"
+    description: "Push the current branch and open the pull request as the developer on a github.com origin, after the minimum check of every component; an origin on another host is refused."
+    when: "A feature branch is committed and ready for review in a repository whose origin is on github.com"
     examples:
       - "bash $BU_ROOT/app git pr --dry-run"
       - "bash $BU_ROOT/app git pr --draft"

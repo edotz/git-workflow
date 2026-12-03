@@ -1,8 +1,9 @@
 #!/bin/bash
 # Minimum Check Library
 # Requires: core.sh, git.sh, component.sh (plugin), git, commitlint (through bin/modules/git/lint-commit.sh)
-# Provides: check_minimum — commit lint of the commits since the latest tag of a component plus the
-#           checks the component declares (decision D32); reads HEAD only and writes nothing
+# Provides: check_minimum, check_minimum_all — commit lint of the commits since the latest tag of a component plus
+#           the checks the component declares (decision D32), for one component and for every loaded one; reads
+#           HEAD only and writes nothing
 
 # Guard against multiple sourcing
 if [[ -n "${BU_STATE_CHECK:-}" ]]; then return 0; fi
@@ -99,6 +100,26 @@ check_minimum() {
     return 1
   fi
   logger_info "minimum check of '${name}' passed (${range})"
+  return 0
+}
+
+# Run the minimum check of every loaded component; every component runs, so the output names each red one.
+# Args: none (components must be loaded with component_load)
+# Returns: 0 when every component passes, 1 when any fails
+# Example: if ! check_minimum_all; then die "the minimum check is red"; fi
+check_minimum_all() {
+  local names name red=0
+  local -a selected
+  names="$(component_names)" || return $?
+  readarray -t selected <<< "$names"
+  for name in "${selected[@]}"; do
+    if ! check_minimum "$name"; then
+      red=1
+    fi
+  done
+  if [[ "$red" -ne 0 ]]; then
+    return 1
+  fi
   return 0
 }
 

@@ -28,8 +28,14 @@ commands:
   - name: pr
     namespace: git
     type: tool
-    description: "Use when a feature branch is committed and ready for review as a pull request."
+    description: "Use when a feature branch is committed and ready for review as a pull request on a github.com origin."
     argument-hint: "[--dry-run] [--draft]"
+
+  - name: merge
+    namespace: git
+    type: tool
+    description: "Use when a branch is committed and has to join the main branch in a repository whose origin is not on github.com."
+    argument-hint: "--dry-run | --apply [--message <text>]"
 
   - name: check
     namespace: git

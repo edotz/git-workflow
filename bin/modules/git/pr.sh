@@ -3,7 +3,7 @@
 # Usage: app git pr [--dry-run] [--draft]
 # Settings: GIT_WORKFLOW_MAIN_BRANCH (default: master). The push and the pull request use the token that gh auth token
 # prints for the developer, never the App token; a dry run needs no token
-# Refuses the main branch, a red minimum check and a title that lint-commit refuses (a dry run too). The title is the
+# Refuses the main branch, an origin that is not on github.com, a red minimum check and a title that lint-commit refuses (a dry run too). The title is the
 # subject of the only commit of the branch, or the branch name made readable when there are several; the body lists
 # the commit subjects, oldest first.
 set -euo pipefail
@@ -45,16 +45,7 @@ _pr_cleanup() {
 
 # Run the minimum check of every component and refuse on a red one.
 _pr_check() {
-  local names name red=0
-  local -a selected
-  names="$(component_names)"
-  readarray -t selected <<< "$names"
-  for name in "${selected[@]}"; do
-    if ! check_minimum "$name"; then
-      red=1
-    fi
-  done
-  if [[ "$red" -ne 0 ]]; then
+  if ! check_minimum_all; then
     die "pr: the minimum check is red, nothing was pushed"
   fi
   return 0
@@ -152,6 +143,9 @@ main() {
   fi
   if [[ "$branch" == "$main_branch" ]]; then
     die "pr: the current branch is ${main_branch}, open the pull request from another branch"
+  fi
+  if remote_exists && ! remote_on_github; then
+    die_with "$BU_EXIT_CONFIG" "pr: the remote origin is not on github.com, a pull request needs a github.com repository: merge the branch with app git merge"
   fi
 
   component_load "${PROJECT_ROOT}/components.yaml"
